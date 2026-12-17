@@ -1,0 +1,2510 @@
+/* ==========================================================================
+   AZ5 Office Mode — Core Styles & Phase 1 Skins (Excel, MISA, AutoCAD, PS)
+   Zero external dependencies, crisp CSS + inline SVG, PC/Tablet/Mobile ready
+   ========================================================================== */
+
+#az5-office-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: none;
+  flex-direction: column;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #1f2937;
+  background: #f3f4f6;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#az5-office-root.active {
+  display: flex;
+}
+
+#az5-office-root * {
+  box-sizing: border-box;
+}
+
+#az5-office-root input,
+#az5-office-root textarea,
+#az5-office-root [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Hide normal player fullscreen/tip buttons when Office Mode is active */
+body.az5-office-on #fs,
+body.az5-office-on #tip {
+  display: none !important;
+}
+
+/* Floating toggle button in normal player mode */
+#az5-office-toggle-btn {
+  position: fixed;
+  z-index: 10002;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(20, 24, 33, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #e6e8ee;
+  font: 600 12.5px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.2s;
+}
+
+#az5-office-toggle-btn:hover {
+  background: rgba(33, 115, 70, 0.9);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+#az5-office-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+body.az5-office-on #az5-office-toggle-btn {
+  display: none !important;
+}
+
+/* ==========================================================================
+   VIDEO CONTAINER (Draggable, Resizable, Overlays, Boss-Key Safe)
+   ========================================================================== */
+
+.az5-om-video-box {
+  position: absolute;
+  z-index: 40;
+  min-width: 280px;
+  min-height: 170px;
+  width: 520px;
+  height: 315px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 3px;
+  background: #0d0f14;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  transition: box-shadow 0.15s;
+}
+
+.az5-om-video-box.boss-hidden {
+  position: fixed !important;
+  left: -99999px !important;
+  top: -99999px !important;
+  width: 280px !important;
+  height: 170px !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
+.az5-om-video-box.dragging,
+.az5-om-video-box.resizing {
+  box-shadow: 0 0 0 2px #217346, 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+/* Subtle disguised header bar on video box for dragging */
+.az5-om-drag-bar {
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: move;
+  background: #f3f3f3;
+  color: #4b5563;
+  border-bottom: 1px solid #d1d5db;
+  touch-action: none;
+}
+
+.az5-om-drag-bar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.az5-om-drag-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.az5-om-mini-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  opacity: 0.75;
+}
+
+.az5-om-mini-btn:hover {
+  opacity: 1;
+  background: rgba(128, 128, 128, 0.2);
+}
+
+.az5-om-video-host {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Reparented #wrap inside Office Mode */
+.az5-om-video-host #wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+}
+
+.az5-om-video-host #pl {
+  width: 100% !important;
+  height: 100% !important;
+  opacity: var(--az5-om-opacity, 1) !important;
+  transition: opacity 0.12s ease, filter 0.15s ease !important;
+}
+
+/* Overlay modes */
+.az5-om-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  display: none;
+}
+
+.az5-om-video-box[data-overlay="grayscale"] #pl {
+  filter: grayscale(100%) contrast(0.92) brightness(1.06);
+}
+
+.az5-om-video-box[data-overlay="grid"] .az5-om-overlay {
+  display: block;
+  background-image:
+    linear-gradient(to right, rgba(33, 115, 70, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(33, 115, 70, 0.24) 1px, transparent 1px);
+  background-size: 64px 22px;
+}
+
+.az5-om-video-box[data-overlay="blueprint"] #pl {
+  filter: saturate(0.45) contrast(1.08) hue-rotate(170deg) brightness(0.9);
+}
+
+.az5-om-video-box[data-overlay="blueprint"] .az5-om-overlay {
+  display: block;
+  background-color: rgba(10, 26, 46, 0.22);
+  background-image:
+    linear-gradient(to right, rgba(96, 165, 250, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.22) 1px, transparent 1px),
+    linear-gradient(to right, rgba(96, 165, 250, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.08) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+.az5-om-video-box[data-overlay="checker"] .az5-om-overlay {
+  display: block;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.14) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Prevent iframe stealing pointer while dragging/resizing */
+.az5-om-video-box.dragging .az5-om-video-host::after,
+.az5-om-video-box.resizing .az5-om-video-host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+
+.az5-om-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  z-index: 35;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(148, 163, 184, 0.7) 50%);
+}
+
+/* Dark theme drag bar for AutoCAD & Photoshop */
+.az5-om-dark-box .az5-om-drag-bar {
+  background: #2b2b2b;
+  color: #cbd5e1;
+  border-bottom-color: #3f3f46;
+}
+
+/* ==========================================================================
+   STEALTH CONTROLS (Embedded naturally in Status Bars / Panels)
+   ========================================================================== */
+
+.az5-stealth-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.az5-stealth-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0.88;
+}
+
+.az5-stealth-btn:hover {
+  opacity: 1;
+  background: rgba(128, 128, 128, 0.22);
+}
+
+.az5-stealth-btn.active {
+  background: rgba(59, 130, 246, 0.28);
+  opacity: 1;
+}
+
+.az5-stealth-slider {
+  width: 72px;
+  height: 4px;
+  accent-color: currentColor;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.az5-stealth-select {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 2px;
+  font-size: 11px;
+  padding: 1px 3px;
+  cursor: pointer;
+  outline: none;
+}
+
+.az5-stealth-select option {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+/* ==========================================================================
+   SETTINGS MODAL (Shortcuts, App Switcher, Custom Filenames, Overlays)
+   ========================================================================== */
+
+#az5-om-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#az5-om-modal-backdrop.open {
+  display: flex;
+}
+
+.az5-om-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  background: #ffffff;
+  color: #111827;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.az5-om-modal-head {
+  padding: 14px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.az5-om-modal-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.az5-om-modal-close {
+  border: none;
+  background: #e2e8f0;
+  color: #334155;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.az5-om-modal-close:hover {
+  background: #cbd5e1;
+}
+
+.az5-om-modal-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 18px 0;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-x: auto;
+}
+
+.az5-om-tab-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.az5-om-tab-btn.active {
+  color: #0f172a;
+  border-bottom-color: #2563eb;
+}
+
+.az5-om-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.az5-om-section {
+  display: none;
+}
+
+.az5-om-section.active {
+  display: block;
+}
+
+.az5-om-app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.az5-om-app-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.az5-om-app-card:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.az5-om-app-card.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.az5-om-app-card.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.az5-om-app-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.az5-om-field {
+  margin-bottom: 12px;
+}
+
+.az5-om-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.az5-om-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.az5-om-input,
+.az5-om-select-lg {
+  flex: 1;
+  min-width: 140px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #fff;
+}
+
+.az5-om-key-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 130px;
+}
+
+.az5-om-key-btn.recording {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.az5-om-btn-primary {
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.az5-om-btn-secondary {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.az5-om-btn-danger {
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 6px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.az5-om-modal-foot {
+  padding: 12px 18px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.az5-om-hint {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+/* ==========================================================================
+   SKIN 1: MICROSOFT EXCEL
+   ========================================================================== */
+
+.skin-excel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  color: #1f2937;
+}
+
+.xl-titlebar {
+  height: 34px;
+  background: #217346;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+
+.xl-tb-left,
+.xl-tb-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xl-icon-btn {
+  border: none;
+  background: transparent;
+  color: #fff;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.xl-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.xl-doc-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xl-doc-title:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.xl-ribbon-tabs {
+  height: 28px;
+  background: #217346;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.xl-rtab {
+  padding: 4px 11px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.xl-rtab.active {
+  background: #f3f2f1;
+  color: #217346;
+  font-weight: 600;
+}
+
+.xl-ribbon-bar {
+  height: 34px;
+  background: #f3f2f1;
+  border-bottom: 1px solid #d2d0ce;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.xl-rbtn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #323130;
+  padding: 3px 7px;
+  border-radius: 2px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.xl-rbtn:hover {
+  background: #e1dfdd;
+}
+
+.xl-sep {
+  width: 1px;
+  height: 18px;
+  background: #c8c6c4;
+  flex-shrink: 0;
+}
+
+.xl-formula-bar {
+  height: 28px;
+  background: #fff;
+  border-bottom: 1px solid #d2d0ce;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.xl-name-box {
+  width: 68px;
+  height: 100%;
+  border: none;
+  border-right: 1px solid #d2d0ce;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #323130;
+  background: #fff;
+  outline: none;
+}
+
+.xl-fx-label {
+  padding: 0 10px;
+  font-style: italic;
+  font-weight: 700;
+  color: #605e5c;
+  border-right: 1px solid #edebe9;
+}
+
+.xl-fx-input {
+  flex: 1;
+  height: 100%;
+  border: none;
+  padding: 0 8px;
+  font-size: 12.5px;
+  outline: none;
+  color: #1f2937;
+}
+
+.xl-workspace {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background: #fff;
+}
+
+.xl-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
+}
+
+.xl-table th {
+  background: #f3f2f1;
+  color: #605e5c;
+  font-weight: 600;
+  font-size: 11.5px;
+  border: 1px solid #d2d0ce;
+  height: 22px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.xl-table td.xl-row-hdr {
+  background: #f3f2f1;
+  color: #605e5c;
+  font-size: 11px;
+  text-align: center;
+  border: 1px solid #d2d0ce;
+  width: 38px;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.xl-table td.xl-cell {
+  border: 1px solid #e1dfdd;
+  height: 23px;
+  width: 108px;
+  padding: 0 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  outline: none;
+  background: #fff;
+}
+
+.xl-table td.xl-cell.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-table td.xl-cell.hdr-cell {
+  background: #e9f2ec;
+  font-weight: 700;
+  color: #185c37;
+}
+
+.xl-table td.xl-cell.total-cell {
+  background: #f8fafc;
+  font-weight: 700;
+  border-top: 2px solid #217346;
+}
+
+.xl-table td.xl-cell.selected {
+  box-shadow: inset 0 0 0 2px #217346;
+  background: #f2fbf6;
+}
+
+/* Fake chart shown underneath when Boss Key hides video */
+.xl-boss-chart {
+  position: absolute;
+  right: 18px;
+  top: 32px;
+  width: 440px;
+  max-width: calc(100% - 36px);
+  background: #fff;
+  border: 1px solid #d2d0ce;
+  border-radius: 3px;
+  padding: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.xl-sheet-bar {
+  height: 28px;
+  background: #f3f2f1;
+  border-top: 1px solid #d2d0ce;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px;
+  gap: 3px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.xl-sheet-tab {
+  padding: 4px 12px;
+  font-size: 11.5px;
+  color: #605e5c;
+  background: #e1dfdd;
+  border: 1px solid #c8c6c4;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.xl-sheet-tab.active {
+  background: #fff;
+  color: #217346;
+  font-weight: 700;
+}
+
+.xl-statusbar {
+  height: 24px;
+  background: #217346;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 2: MISA AMIS / SME KẾ TOÁN
+   ========================================================================== */
+
+.skin-misa {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f4f5f8;
+  color: #111827;
+}
+
+.misa-topbar {
+  height: 44px;
+  background: #ffffff;
+  border-bottom: 1px solid #e0e3e7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  flex-shrink: 0;
+}
+
+.misa-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.misa-logo {
+  background: #0068b7;
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.misa-company {
+  font-weight: 700;
+  font-size: 13px;
+  color: #111827;
+  cursor: pointer;
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.misa-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.misa-sidebar {
+  width: 184px;
+  background: #1e293b;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.misa-nav-item {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: background 0.12s;
+}
+
+.misa-nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.misa-nav-item.active {
+  background: rgba(44, 160, 28, 0.18);
+  border-left-color: #2ca01c;
+  color: #fff;
+  font-weight: 600;
+}
+
+.misa-main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  gap: 10px;
+  overflow: auto;
+  min-width: 0;
+}
+
+.misa-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.misa-kpi-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.misa-kpi-label {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.misa-kpi-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.misa-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  min-height: 260px;
+}
+
+.misa-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.misa-panel-head {
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 700;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.misa-table-wrap {
+  flex: 1;
+  overflow: auto;
+}
+
+.misa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.misa-table th {
+  background: #f1f5f9;
+  color: #334155;
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid #cbd5e1;
+  position: sticky;
+  top: 0;
+}
+
+.misa-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.misa-table tr {
+  cursor: pointer;
+}
+
+.misa-table tbody tr:hover {
+  background: #f0f9ff;
+}
+
+.misa-table tbody tr.selected {
+  background: #e0f2fe;
+}
+
+.misa-statusbar {
+  height: 26px;
+  background: #ffffff;
+  border-top: 1px solid #d1d5db;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 3: AUTOCAD 2026
+   ========================================================================== */
+
+.skin-autocad {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #22262e;
+  color: #d1d5db;
+}
+
+.cad-titlebar {
+  height: 32px;
+  background: #1b1e24;
+  border-bottom: 1px solid #323742;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+
+.cad-app-a {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  background: #d92626;
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cad-ribbon {
+  height: 40px;
+  background: #2b303a;
+  border-bottom: 1px solid #3a404d;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.cad-tool {
+  border: 1px solid #3f4654;
+  background: #232730;
+  color: #e2e8f0;
+  padding: 4px 9px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cad-tool:hover,
+.cad-tool.active {
+  background: #3b82f6;
+  border-color: #60a5fa;
+  color: #fff;
+}
+
+.cad-viewport {
+  position: relative;
+  flex: 1;
+  background-color: #161a20;
+  overflow: hidden;
+}
+
+.cad-viewport.grid-on {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+.cad-drawing-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.cad-cmdline {
+  height: 62px;
+  background: #1a1d24;
+  border-top: 1px solid #3a404d;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 11.5px;
+}
+
+.cad-cmd-log {
+  flex: 1;
+  padding: 4px 10px;
+  overflow-y: auto;
+  color: #94a3b8;
+}
+
+.cad-cmd-input-row {
+  height: 24px;
+  border-top: 1px solid #2e333e;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  background: #14171c;
+}
+
+.cad-cmd-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.cad-statusbar {
+  height: 26px;
+  background: #232730;
+  border-top: 1px solid #3a404d;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.cad-toggle-pill {
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid #475569;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cad-toggle-pill.on {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #fff;
+}
+
+/* ==========================================================================
+   SKIN 4: ADOBE PHOTOSHOP
+   ========================================================================== */
+
+.skin-photoshop {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #2c2c2c;
+  color: #e5e5e5;
+}
+
+.ps-menubar {
+  height: 30px;
+  background: #383838;
+  border-bottom: 1px solid #222;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.ps-logo {
+  background: #001e36;
+  color: #31a8ff;
+  border: 1px solid #31a8ff;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.ps-options-bar {
+  height: 30px;
+  background: #424242;
+  border-bottom: 1px solid #262626;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #d4d4d4;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.ps-workspace {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ps-toolbar {
+  width: 40px;
+  background: #383838;
+  border-right: 1px solid #222;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ps-tool-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #d4d4d4;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.ps-tool-btn:hover {
+  background: #4a4a4a;
+}
+
+.ps-tool-btn.active {
+  background: #242424;
+  border-color: #31a8ff;
+  color: #31a8ff;
+}
+
+.ps-canvas-area {
+  position: relative;
+  flex: 1;
+  background: #1f1f1f;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ps-doc-tabbar {
+  height: 26px;
+  background: #2b2b2b;
+  border-bottom: 1px solid #1a1a1a;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.ps-doc-tab {
+  background: #383838;
+  color: #f5f5f5;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-canvas-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ps-artboard-bg {
+  width: 560px;
+  height: 360px;
+  max-width: 92%;
+  max-height: 88%;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #d9d9d9 25%, transparent 25%),
+    linear-gradient(-45deg, #d9d9d9 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d9d9d9 75%),
+    linear-gradient(-45deg, transparent 75%, #d9d9d9 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.ps-panels {
+  width: 248px;
+  background: #383838;
+  border-left: 1px solid #222;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.ps-panel-title {
+  padding: 6px 10px;
+  background: #2e2e2e;
+  border-bottom: 1px solid #222;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e5e5e5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ps-layer-controls {
+  padding: 8px 10px;
+  border-bottom: 1px solid #262626;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.ps-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-bottom: 1px solid #2c2c2c;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.ps-layer-row.active {
+  background: #4b4b4b;
+}
+
+.ps-eye-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid #525252;
+  border-radius: 2px;
+  background: #2c2c2c;
+  color: #e5e5e5;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.ps-eye-btn.off {
+  color: #666;
+  opacity: 0.55;
+}
+
+.ps-thumb {
+  width: 30px;
+  height: 22px;
+  border: 1px solid #666;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ps-statusbar {
+  height: 24px;
+  background: #2b2b2b;
+  border-top: 1px solid #1a1a1a;
+  color: #a3a3a3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 5: MICROSOFT WORD
+   ========================================================================== */
+
+.skin-word {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f3f2f1;
+  color: #1f2937;
+}
+
+.wd-titlebar {
+  height: 34px;
+  background: #2b579a;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+
+.wd-ribbon-tabs {
+  height: 28px;
+  background: #2b579a;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.wd-rtab {
+  padding: 4px 11px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wd-rtab.active {
+  background: #f3f2f1;
+  color: #2b579a;
+  font-weight: 600;
+}
+
+.wd-ribbon-bar {
+  height: 34px;
+  background: #f3f2f1;
+  border-bottom: 1px solid #d2d0ce;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.wd-fmt-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #323130;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 3px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wd-fmt-btn:hover {
+  background: #e1dfdd;
+}
+
+.wd-fmt-btn.active {
+  background: #cfe0f7;
+  border-color: #2b579a;
+  color: #1b3a6d;
+}
+
+.wd-workspace {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background: #e6e5e4;
+  padding: 18px 16px;
+}
+
+.wd-page {
+  width: 100%;
+  max-width: 794px;
+  min-height: 760px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  padding: 38px 46px;
+  color: #111827;
+  font-family: 'Segoe UI', Calibri, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  outline: none;
+}
+
+.wd-page h1 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  color: #1e3a8a;
+  text-align: center;
+}
+
+.wd-page h2 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+  color: #2b579a;
+}
+
+.wd-page p {
+  margin: 0 0 10px;
+}
+
+.wd-boss-figure {
+  margin: 14px 0;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 4px;
+  padding: 12px;
+  text-align: center;
+}
+
+.wd-statusbar {
+  height: 24px;
+  background: #2b579a;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 6: MICROSOFT POWERPOINT
+   ========================================================================== */
+
+.skin-ppt {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f3f2f1;
+  color: #1f2937;
+}
+
+.ppt-titlebar {
+  height: 34px;
+  background: #b7472a;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+
+.ppt-ribbon-tabs {
+  height: 28px;
+  background: #b7472a;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.ppt-rtab {
+  padding: 4px 11px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ppt-rtab.active {
+  background: #f3f2f1;
+  color: #b7472a;
+  font-weight: 600;
+}
+
+.ppt-ribbon-bar {
+  height: 34px;
+  background: #f3f2f1;
+  border-bottom: 1px solid #d2d0ce;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.ppt-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ppt-sidebar {
+  width: 184px;
+  background: #e9e8e6;
+  border-right: 1px solid #d2d0ce;
+  padding: 10px 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ppt-thumb-item {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.ppt-thumb-num {
+  width: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #605e5c;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.ppt-thumb-card {
+  flex: 1;
+  aspect-ratio: 16 / 9;
+  background: #fff;
+  border: 2px solid #cbd5e1;
+  border-radius: 3px;
+  padding: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ppt-thumb-item.active .ppt-thumb-card {
+  border-color: #b7472a;
+  box-shadow: 0 0 0 1px #b7472a;
+}
+
+.ppt-thumb-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ppt-stage {
+  position: relative;
+  flex: 1;
+  background: #d8d6d4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow: auto;
+  min-width: 0;
+}
+
+.ppt-slide {
+  width: 100%;
+  max-width: 820px;
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  padding: 26px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+.ppt-slide-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #9a3412;
+  border-bottom: 2px solid #fed7aa;
+  padding-bottom: 6px;
+  outline: none;
+}
+
+.ppt-slide-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.ppt-slide-bullets {
+  font-size: 13.5px;
+  color: #334155;
+  line-height: 1.6;
+  outline: none;
+}
+
+.ppt-slide-visual {
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.ppt-statusbar {
+  height: 24px;
+  background: #b7472a;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 7: CANVA
+   ========================================================================== */
+
+.skin-canva {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #ebecf0;
+  color: #0d1216;
+}
+
+.cv-topbar {
+  height: 44px;
+  background: linear-gradient(90deg, #00c4cc 0%, #3b82f6 52%, #7d2ae8 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+.cv-logo {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.cv-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.cv-rail {
+  width: 68px;
+  background: #18191b;
+  color: #9ca3af;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 4px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cv-rail-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 8px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+}
+
+.cv-rail-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cv-rail-btn.active {
+  color: #fff;
+  background: #252627;
+}
+
+.cv-drawer {
+  width: 214px;
+  background: #252627;
+  color: #e5e7eb;
+  border-right: 1px solid #323437;
+  padding: 10px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.cv-drawer-card {
+  border: 1px solid #3f4146;
+  background: #303236;
+  border-radius: 6px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cv-drawer-card:hover {
+  border-color: #00c4cc;
+  background: #383a3f;
+}
+
+.cv-canvas-stage {
+  position: relative;
+  flex: 1;
+  background: #ebecf0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+}
+
+.cv-artboard {
+  width: 600px;
+  height: 360px;
+  max-width: 94%;
+  max-height: 90%;
+  background: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+  transition: transform 0.15s ease;
+}
+
+.cv-statusbar {
+  height: 34px;
+  background: #ffffff;
+  border-top: 1px solid #d1d5db;
+  color: #374151;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.cv-page-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   SKIN 8: GOOGLE DOCS
+   ========================================================================== */
+
+.skin-gdocs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f9fbfd;
+  color: #1f1f1f;
+}
+
+.gd-header {
+  background: #f9fbfd;
+  padding: 6px 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gd-doc-badge {
+  width: 30px;
+  height: 34px;
+  border-radius: 5px;
+  background: #4285f4;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gd-menubar {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: #444746;
+  margin-top: 2px;
+}
+
+.gd-toolbar {
+  margin: 4px 12px 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  background: #edf2fa;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.gd-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gd-outline {
+  width: 210px;
+  padding: 12px;
+  border-right: 1px solid #e1e3e1;
+  background: #f9fbfd;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.gd-outline-item {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #444746;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.gd-outline-item:hover {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.gd-outline-item.active {
+  background: #d3e3fd;
+  color: #041e49;
+  font-weight: 600;
+}
+
+.gd-doc-wrap {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background: #f9fbfd;
+  padding: 16px;
+}
+
+.gd-page {
+  width: 100%;
+  max-width: 780px;
+  min-height: 760px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #e1e3e1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  padding: 40px 48px;
+  font-family: Arial, Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  outline: none;
+}
+
+.gd-section-highlight {
+  background: #e8f0fe;
+  transition: background 0.6s ease;
+  border-radius: 3px;
+}
+
+.gd-statusbar {
+  height: 24px;
+  background: #f0f4f9;
+  border-top: 1px solid #e1e3e1;
+  color: #444746;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SKIN 9: GOOGLE SHEETS
+   ========================================================================== */
+
+.skin-gsheets {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f9fbfd;
+  color: #1f1f1f;
+}
+
+.gs-doc-badge {
+  width: 30px;
+  height: 34px;
+  border-radius: 5px;
+  background: #0f9d58;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gs-table th {
+  background: #f8f9fa;
+  color: #444746;
+  border: 1px solid #dadce0;
+}
+
+.gs-table td.xl-row-hdr {
+  background: #f8f9fa;
+  border: 1px solid #dadce0;
+}
+
+.gs-table td.xl-cell {
+  border: 1px solid #e2e3e3;
+}
+
+.gs-table td.xl-cell.hdr-cell {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.gs-table td.xl-cell.selected {
+  box-shadow: inset 0 0 0 2px #1a73e8;
+  background: #f0f6ff;
+}
+
+.gs-sheet-bar {
+  height: 30px;
+  background: #f0f4f9;
+  border-top: 1px solid #dadce0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gs-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.gs-sheet-tab {
+  padding: 4px 12px;
+  font-size: 12px;
+  border: none;
+  background: transparent;
+  color: #444746;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gs-sheet-tab.active {
+  background: #e6f4ea;
+  color: #137333;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   SKIN 10: GOOGLE FORMS
+   ========================================================================== */
+
+.skin-gforms {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f0ebf8;
+  color: #202124;
+}
+
+.gf-header {
+  background: #ffffff;
+  border-bottom: 1px solid #dadce0;
+  padding: 8px 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gf-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gf-badge {
+  width: 30px;
+  height: 34px;
+  border-radius: 5px;
+  background: #673ab7;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gf-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.gf-tab {
+  border: none;
+  background: transparent;
+  padding: 8px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5f6368;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+
+.gf-tab.active {
+  color: #673ab7;
+  border-bottom-color: #673ab7;
+}
+
+.gf-main {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  padding: 16px 12px 32px;
+}
+
+.gf-container {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gf-card {
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  padding: 18px 22px;
+}
+
+.gf-card.gf-top-card {
+  border-top: 8px solid #673ab7;
+}
+
+.gf-title-edit {
+  font-size: 22px;
+  font-weight: 500;
+  color: #202124;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 4px;
+  outline: none;
+}
+
+.gf-title-edit:focus {
+  border-bottom-color: #673ab7;
+}
+
+.gf-q-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  outline: none;
+  border-bottom: 1px dashed transparent;
+  padding-bottom: 2px;
+}
+
+.gf-q-title:focus {
+  border-bottom-color: #673ab7;
+}
+
+.gf-option-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13.5px;
+}
+
+.gf-add-opt-btn {
+  margin-top: 6px;
+  border: none;
+  background: transparent;
+  color: #1a73e8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.gf-add-opt-btn:hover {
+  text-decoration: underline;
+}
+
+.gf-media-slot {
+  margin-top: 10px;
+  min-height: 220px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  background: #faf9fc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  color: #5f6368;
+}
+
+.gf-statusbar {
+  height: 26px;
+  background: #ffffff;
+  border-top: 1px solid #dadce0;
+  color: #5f6368;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   RESPONSIVE: TABLET & MOBILE (Portrait & Landscape)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .misa-sidebar {
+    width: 140px;
+  }
+  .misa-kpi-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .misa-split {
+    grid-template-columns: 1fr;
+  }
+  .ps-panels {
+    width: 200px;
+  }
+  .ppt-sidebar {
+    width: 132px;
+  }
+  .cv-drawer {
+    width: 165px;
+  }
+  .gd-outline {
+    width: 165px;
+  }
+  .wd-page,
+  .gd-page {
+    padding: 24px 22px;
+  }
+}
+
+@media (max-width: 680px) {
+  .az5-om-video-box {
+    min-width: 210px;
+    min-height: 135px;
+    max-width: calc(100vw - 16px);
+  }
+  .xl-ribbon-bar,
+  .ps-options-bar,
+  .wd-ribbon-bar,
+  .ppt-ribbon-bar,
+  .gd-menubar {
+    display: none;
+  }
+  .misa-sidebar {
+    width: 52px;
+  }
+  .misa-nav-text {
+    display: none;
+  }
+  .ps-panels {
+    position: absolute;
+    right: 0;
+    top: 26px;
+    bottom: 0;
+    width: 210px;
+    z-index: 60;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+  }
+  .ps-panels.mobile-open {
+    transform: translateX(0);
+  }
+  .ppt-sidebar {
+    width: 82px;
+    padding: 6px 4px;
+  }
+  .ppt-slide {
+    padding: 14px 16px;
+    min-height: 220px;
+  }
+  .ppt-slide-grid {
+    grid-template-columns: 1fr;
+  }
+  .cv-rail {
+    width: 52px;
+  }
+  .cv-drawer {
+    position: absolute;
+    left: 52px;
+    top: 0;
+    bottom: 0;
+    width: 190px;
+    z-index: 60;
+    transform: translateX(-110%);
+    transition: transform 0.2s ease;
+  }
+  .cv-drawer.mobile-open {
+    transform: translateX(0);
+  }
+  .gd-outline {
+    display: none;
+  }
+  .wd-page,
+  .gd-page {
+    padding: 16px 14px;
+  }
+  .gf-card {
+    padding: 14px;
+  }
+  .az5-hide-sm {
+    display: none !important;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .xl-ribbon-bar,
+  .xl-ribbon-tabs,
+  .cad-ribbon,
+  .ps-options-bar,
+  .wd-ribbon-bar,
+  .wd-ribbon-tabs,
+  .ppt-ribbon-bar,
+  .ppt-ribbon-tabs {
+    display: none;
+  }
+  .cad-cmdline {
+    height: 40px;
+  }
+  .az5-om-video-box {
+    min-height: 120px;
+  }
+}

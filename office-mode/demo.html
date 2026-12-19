@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="az5-wm" content="DC:1512860266407395490">
+  <title>AZ5 Player — Office Mode Local Test</title>
+  <link rel="stylesheet" href="./office-core.css">
+  <style>
+    html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+    #stage{position:fixed;inset:0;overflow:hidden;background:#000;z-index:1}
+    #wrap{position:absolute;top:50%;left:50%;width:900px;height:506px;transform:translate(-50%,-50%);background:transparent}
+    #pl{display:block;width:100%;height:100%;border:0;background:transparent;opacity:1}
+    #wm{position:absolute;top:18%;left:5%;z-index:9998;pointer-events:none;color:rgba(255,255,255,0.28);font:700 12px/1.25 monospace;text-shadow:0 1px 2px rgba(0,0,0,0.4);white-space:nowrap}
+  </style>
+</head>
+<body>
+  <div id="stage" data-provider="vk">
+    <div id="wrap">
+      <iframe id="pl" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <div id="wm"><div id="wm-t">AZ5 • 16:00</div><div id="wm-u">DC:1512860266407395490</div></div>
+    </div>
+    <button id="az5-office-toggle-btn" type="button">💼 Văn phòng</button>
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search || '');
+      var srcMode = params.get('src') || 'mock';
+      var iframe = document.getElementById('pl');
+      var stage = document.getElementById('stage');
+
+      window.__AZ5_IFRAME_LOAD_COUNT__ = 0;
+      window.__AZ5_IFRAME_CLICKS__ = 0;
+      window.__AZ5_WM_KILLED__ = false;
+
+      iframe.addEventListener('load', function () {
+        window.__AZ5_IFRAME_LOAD_COUNT__ += 1;
+      });
+
+      window.addEventListener('message', function (ev) {
+        if (ev && ev.data && ev.data.az5MockClick) {
+          window.__AZ5_IFRAME_CLICKS__ += 1;
+        }
+      });
+
+      var sampleDriveUrl = 'https://drive.google.com/file/d/1mpZP5Z9m1TIHFNOSrAiGwW9W8HdGEWe2/preview';
+      var sampleVkUrl = 'https://vkvideo.ru/video_ext.php?oid=-241903944&id=456239209&hash=c9eb97c69760a8bd&hd=3&js_api=1';
+
+      if (srcMode === 'drive') {
+        stage.setAttribute('data-provider', 'drive');
+        iframe.src = sampleDriveUrl;
+      } else if (srcMode === 'vk') {
+        stage.setAttribute('data-provider', 'vk');
+        iframe.src = sampleVkUrl;
+      } else {
+        stage.setAttribute('data-provider', 'mock');
+        iframe.srcdoc =
+          '<!doctype html><html><body style="margin:0;height:100vh;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 52%,#312e81 100%);color:#f8fafc;font-family:system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;padding:12px;box-sizing:border-box;user-select:none">' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;opacity:.9"><span>▶ Mock Drive / VK Player (1080p)</span><span id="clk">00:01</span></div>' +
+            '<div style="text-align:center">' +
+              '<button id="playbtn" type="button" style="cursor:pointer;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);color:#fff;padding:10px 18px;border-radius:99px;font:700 13px/1 system-ui,sans-serif">▶ / ⏸ Play / Pause</button>' +
+              '<div id="st" style="font-size:11px;margin-top:6px;opacity:.85">Playing • Clicks: 0</div>' +
+            '</div>' +
+            '<div style="background:rgba(0,0,0,.55);padding:6px 10px;border-radius:4px;display:flex;align-items:center;gap:8px;font-size:11px">' +
+              '<span>⏸</span><div style="flex:1;height:4px;background:rgba(255,255,255,.25);border-radius:2px"><div style="width:42%;height:100%;background:#38bdf8;border-radius:2px"></div></div><span>14:22 / 42:10</span>' +
+            '</div>' +
+            '<script>var sec=1,clicks=0,paused=false;setInterval(function(){if(!paused){sec++;var m=String(Math.floor(sec/60)).padStart(2,"0"),s=String(sec%60).padStart(2,"0");document.getElementById("clk").textContent=m+":"+s;}},1000);document.getElementById("playbtn").addEventListener("click",function(){clicks++;paused=!paused;document.getElementById("st").textContent=(paused?"Paused":"Playing")+" • Clicks: "+clicks;window.parent.postMessage({az5MockClick:true},"*");});<\/script>' +
+          '</body></html>';
+      }
+
+      window.__AZ5_OFFICE_BRIDGE__ = {
+        assetBase: './',
+        fallbackBase: './',
+        provider: srcMode,
+        iframeUrl: iframe.src || 'mock://player',
+        mode: 'office',
+        isAZ5App: false
+      };
+
+      // Simulate Worker's exact checkWmIntact() to guarantee Office Mode NEVER triggers false killPlayer
+      setInterval(function () {
+        var wrap = document.getElementById('wrap');
+        var wm = document.getElementById('wm');
+        var wmU = document.getElementById('wm-u');
+        if (!wm || !wrap || !wrap.contains(wm) || !wmU || wmU.textContent !== 'DC:1512860266407395490') {
+          window.__AZ5_WM_KILLED__ = true;
+          return;
+        }
+        var cs = window.getComputedStyle(wm);
+        if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.15) {
+          window.__AZ5_WM_KILLED__ = true;
+        }
+      }, 400);
+    })();
+  </script>
+  <script src="./presets-filenames.js"></script>
+  <script src="./office-core.js"></script>
+  <script>
+    document.getElementById('az5-office-toggle-btn').addEventListener('click', function () {
+      if (window.AZ5Office) window.AZ5Office.enable();
+    });
+  </script>
+</body>
+</html>

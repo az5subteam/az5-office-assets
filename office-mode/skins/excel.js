@@ -1,274 +1,582 @@
+/* ==========================================================================
+   AZ5 Office Mode — Skin: Microsoft Excel (320+ Rows / 60fps Incremental DOM)
+   ========================================================================== */
 (function (global) {
   'use strict';
 
   var COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-  var ROWS = 22;
 
-  var SHEETS = {
-    'Báo cáo Q4': {
-      A1: 'Hạng mục', B1: 'Tháng 10', C1: 'Tháng 11', D1: 'Tháng 12', E1: 'Tổng Q4',
-      A2: 'Doanh thu bán lẻ', B2: '425000', C2: '468000', D2: '512000', E2: '=SUM(B2:D2)',
-      A3: 'Doanh thu B2B', B3: '680000', C3: '715000', D3: '790000', E3: '=SUM(B3:D3)',
-      A4: 'Dịch vụ bảo trì', B4: '145000', C4: '152000', D4: '168000', E4: '=SUM(B4:D4)',
-      A5: 'Chi phí vận hành', B5: '210000', C5: '215000', D5: '230000', E5: '=SUM(B5:D5)',
-      A6: 'Chi phí Marketing', B6: '95000', C6: '110000', D6: '135000', E6: '=SUM(B6:D6)',
-      A7: 'TỔNG CỘNG', B7: '=SUM(B2:B6)', C7: '=SUM(C2:C6)', D7: '=SUM(D2:D6)', E7: '=SUM(E2:E6)'
-    },
-    'Chi tiết chi phí': {
-      A1: 'Mã CP', B1: 'Nội dung', C1: 'Định mức', D1: 'Thực chi', E1: 'Chênh lệch',
-      A2: 'CP-01', B2: 'Thuê văn phòng', C2: '85000', D2: '85000', E2: '0',
-      A3: 'CP-02', B3: 'Điện nước & Net', C3: '14500', D3: '13200', E3: '1300',
-      A4: 'CP-03', B4: 'Văn phòng phẩm', C4: '6500', D4: '5800', E4: '700',
-      A5: 'CP-04', B5: 'Tiếp khách Q4', C5: '22000', D5: '19500', E5: '2500',
-      A6: 'TỔNG', B6: '', C6: '=SUM(C2:C5)', D6: '=SUM(D2:D5)', E6: '=SUM(E2:E5)'
-    },
-    'Chấm công T12': {
-      A1: 'Mã NV', B1: 'Họ và tên', C1: 'Ngày công', D1: 'Tăng ca (h)', E1: 'Ghi chú',
-      A2: 'NV001', B2: 'Nguyễn Minh Anh', C2: '22', D2: '6', E2: 'Đủ công',
-      A3: 'NV002', B3: 'Trần Quốc Bảo', C3: '21.5', D3: '4', E3: 'Nghỉ phép 0.5',
-      A4: 'NV003', B4: 'Lê Thu Hà', C4: '22', D4: '8', E4: 'Đủ công',
-      A5: 'NV004', B5: 'Phạm Đức Huy', C5: '20', D5: '2', E5: 'Công tác ĐN',
-      A6: 'TỔNG', B6: '4 nhân sự', C6: '=SUM(C2:C5)', D6: '=SUM(D2:D5)', E6: ''
-    }
-  };
-
-  function colToIndex(c) {
-    return COLS.indexOf(String(c).toUpperCase());
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  function evalFormula(raw, sheetData) {
-    if (typeof raw !== 'string') return '';
-    var trimmed = raw.trim();
-    if (!trimmed.startsWith('=')) return trimmed;
+  function parseNumberClean(str) {
+    if (typeof str === 'number') return isFinite(str) ? str : 0;
+    var s = String(str || '').trim();
+    if (!s) return 0;
+    var neg = s.charAt(0) === '-';
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch >= '0' && ch <= '9') out += ch;
+    }
+    if (!out) return 0;
+    var n = parseInt(out, 10);
+    return neg ? -n : n;
+  }
 
-    var upper = trimmed.toUpperCase();
-    if (upper.startsWith('=SUM(') && upper.endsWith(')')) {
-      var inside = upper.slice(5, -1).trim();
-      var parts = inside.split(':');
-      if (parts.length === 2) {
-        var c1 = colToIndex(parts[0].charAt(0));
-        var r1 = parseInt(parts[0].slice(1), 10);
-        var c2 = colToIndex(parts[1].charAt(0));
-        var r2 = parseInt(parts[1].slice(1), 10);
-        if (c1 >= 0 && c2 >= 0 && !isNaN(r1) && !isNaN(r2)) {
-          var sum = 0;
-          for (var r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
-            for (var c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
-              var key = COLS[c] + r;
-              var val = sheetData[key] || '';
-              var resolved = String(val).trim().startsWith('=') ? evalFormula(val, sheetData) : val;
-              var num = parseFloat(String(resolved).replace(/,/g, ''));
-              if (!isNaN(num)) sum += num;
-            }
-          }
-          return String(Math.round(sum * 100) / 100);
+  function fmtNum(n) {
+    if (n == null || isNaN(n)) return '0';
+    return Math.round(n).toLocaleString('vi-VN');
+  }
+
+  function padNum(n, width) {
+    var s = String(n);
+    while (s.length < width) s = '0' + s;
+    return s;
+  }
+
+  function makeDateStr(index) {
+    // Spread across Jul 2026 -> Dec 2026 sequentially
+    var dayOffset = index % 175;
+    var d = new Date(2026, 6, 1 + dayOffset);
+    return padNum(d.getDate(), 2) + '/' + padNum(d.getMonth() + 1, 2) + '/2026';
+  }
+
+  function generateSheetRows(tab) {
+    var count = tab.rowCount || 320;
+    var entities = tab.entities || ['Đơn vị đối tác'];
+    var items = tab.items || [{ name: 'Hạng mục nghiệp vụ chuẩn', unit: 'Lô', basePrice: 1500000, costRate: 0.72 }];
+    var statuses = tab.statuses || ['Đã ghi nhận'];
+    var prefix = tab.codePrefix || 'CT-';
+
+    var rows = [];
+    // Row 0 -> Excel row 1
+    rows.push({ type: 'banner', text: tab.title || 'BẢNG DỮ LIỆU TỔNG HỢP', raw: [], num: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+    // Row 1 -> Excel row 2
+    rows.push({ type: 'subtitle', text: tab.subtitle || 'Dữ liệu đối soát kỳ 2026', raw: [], num: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+    // Row 2 -> Excel row 3
+    rows.push({ type: 'colhead', raw: (tab.headers || COLS).slice(0, 10), num: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+
+    var groupBlockIndices = [];
+    var subtotalRowIndices = [];
+    var allDataIndices = [];
+
+    for (var i = 0; i < count; i++) {
+      var ent = entities[(i * 7 + (i % 5)) % entities.length];
+      var itm = items[(i * 3 + (i % 4)) % items.length];
+      var st = statuses[(i + Math.floor(i / 7)) % statuses.length];
+      var code = prefix + padNum(1001 + i, 4);
+      var dateStr = makeDateStr(i);
+      var qty = 2 + ((i * 5 + 3) % 24);
+      var unitPrice = Math.round(itm.basePrice * (0.92 + ((i % 7) * 0.03)));
+      var gross = qty * unitPrice;
+      var cost = Math.round(gross * (itm.costRate || 0.7));
+      var diff = gross - cost;
+
+      var rowIdx = rows.length;
+      var excelR = rowIdx + 1;
+      rows.push({
+        type: 'data',
+        raw: [
+          dateStr,
+          code,
+          ent,
+          itm.name + ' (' + (itm.unit || 'ĐV') + ')',
+          String(qty),
+          fmtNum(unitPrice),
+          '=E' + excelR + '*F' + excelR,
+          fmtNum(cost),
+          '=G' + excelR + '-H' + excelR,
+          st
+        ],
+        num: [0, 0, 0, 0, qty, unitPrice, gross, cost, diff, 0]
+      });
+      groupBlockIndices.push(rowIdx);
+      allDataIndices.push(rowIdx);
+
+      if (count >= 80 && groupBlockIndices.length === 40 && i < count - 1) {
+        var startR = groupBlockIndices[0] + 1;
+        var endR = groupBlockIndices[groupBlockIndices.length - 1] + 1;
+        var gSum = 0, hSum = 0, iSum = 0;
+        for (var b = 0; b < groupBlockIndices.length; b++) {
+          var dr = rows[groupBlockIndices[b]];
+          gSum += dr.num[6];
+          hSum += dr.num[7];
+          iSum += dr.num[8];
         }
+        var subIdx = rows.length;
+        rows.push({
+          type: 'subtotal',
+          blockIndices: groupBlockIndices.slice(),
+          raw: [
+            '', '', 'Cộng nhóm kỳ (' + startR + '–' + endR + ')',
+            '40 dòng phát sinh liên tục', '', '',
+            '=SUM(G' + startR + ':G' + endR + ')',
+            '=SUM(H' + startR + ':H' + endR + ')',
+            '=SUM(I' + startR + ':I' + endR + ')',
+            'Đã kiểm tra'
+          ],
+          num: [0, 0, 0, 0, 0, 0, gSum, hSum, iSum, 0]
+        });
+        subtotalRowIndices.push(subIdx);
+        groupBlockIndices = [];
       }
     }
-    return trimmed;
+
+    // Final subtotal if partial group left & large sheet
+    if (count >= 80 && groupBlockIndices.length > 0 && subtotalRowIndices.length > 0) {
+      var stR = groupBlockIndices[0] + 1;
+      var enR = groupBlockIndices[groupBlockIndices.length - 1] + 1;
+      var gS2 = 0, hS2 = 0, iS2 = 0;
+      for (var b2 = 0; b2 < groupBlockIndices.length; b2++) {
+        var dr2 = rows[groupBlockIndices[b2]];
+        gS2 += dr2.num[6];
+        hS2 += dr2.num[7];
+        iS2 += dr2.num[8];
+      }
+      var subIdx2 = rows.length;
+      rows.push({
+        type: 'subtotal',
+        blockIndices: groupBlockIndices.slice(),
+        raw: [
+          '', '', 'Cộng nhóm cuối (' + stR + '–' + enR + ')',
+          groupBlockIndices.length + ' dòng phát sinh', '', '',
+          '=SUM(G' + stR + ':G' + enR + ')',
+          '=SUM(H' + stR + ':H' + enR + ')',
+          '=SUM(I' + stR + ':I' + enR + ')',
+          'Đã đối soát'
+        ],
+        num: [0, 0, 0, 0, 0, 0, gS2, hS2, iS2, 0]
+      });
+      subtotalRowIndices.push(subIdx2);
+    }
+
+    // Grand Total row
+    var grandG = 0, grandH = 0, grandI = 0;
+    for (var a = 0; a < allDataIndices.length; a++) {
+      var ad = rows[allDataIndices[a]];
+      grandG += ad.num[6];
+      grandH += ad.num[7];
+      grandI += ad.num[8];
+    }
+    var firstDataR = 4;
+    var lastDataR = rows.length;
+    rows.push({
+      type: 'total',
+      allDataIndices: allDataIndices,
+      subtotalRowIndices: subtotalRowIndices,
+      raw: [
+        '', 'TỔNG CỘNG', 'Toàn bộ ' + count + ' dòng dữ liệu', 'Công thức tự động cập nhật',
+        '', '',
+        '=SUM(G' + firstDataR + ':G' + lastDataR + ')',
+        '=SUM(H' + firstDataR + ':H' + lastDataR + ')',
+        '=SUM(I' + firstDataR + ':I' + lastDataR + ')',
+        'Khớp 100%'
+      ],
+      num: [0, 0, 0, 0, 0, 0, grandG, grandH, grandI, 0]
+    });
+
+    return { rows: rows, subtotalRowIndices: subtotalRowIndices, totalRowIdx: rows.length - 1 };
   }
 
-  function formatDisplay(val) {
-    if (val === '' || val === null || val === undefined) return '';
-    var str = String(val);
-    var num = Number(str);
-    if (!isNaN(num) && str.trim() !== '' && Math.abs(num) >= 1000) {
-      return num.toLocaleString('vi-VN');
+  function buildExcelChartSvg(pack) {
+    var cs = pack && pack.sheets && pack.sheets.chartSeries ? pack.sheets.chartSeries : null;
+    var labels = cs && cs.labels ? cs.labels : ['T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+    var s1 = cs && cs.s1 ? cs.s1 : [48, 52, 55, 61, 67, 74];
+    var s2 = cs && cs.s2 ? cs.s2 : [34, 37, 39, 43, 47, 51];
+    var maxV = 1;
+    for (var i = 0; i < s1.length; i++) {
+      if (s1[i] > maxV) maxV = s1[i];
+      if (s2[i] > maxV) maxV = s2[i];
     }
-    return str;
+    var bars = '';
+    var polyPts = [];
+    for (var j = 0; j < labels.length; j++) {
+      var x0 = 54 + j * 64;
+      var h1 = Math.max(12, Math.round((s1[j] / maxV) * 124));
+      var h2 = Math.max(10, Math.round((s2[j] / maxV) * 124));
+      bars += '<rect x="' + x0 + '" y="' + (162 - h1) + '" width="18" height="' + h1 + '" fill="#217346"/>';
+      bars += '<rect x="' + (x0 + 21) + '" y="' + (162 - h2) + '" width="18" height="' + h2 + '" fill="#83be9b"/>';
+      bars += '<text x="' + (x0 + 19) + '" y="177" font-size="10" fill="#444" text-anchor="middle">' + escHtml(labels[j]) + '</text>';
+      polyPts.push((x0 + 19) + ',' + Math.max(36, 152 - h1));
+    }
+    var title = (pack && pack.sheets && pack.sheets.chartTitle) || 'Biểu đồ phân tích số liệu điều hành 6 tháng cuối năm 2026';
+    return (
+      '<svg viewBox="0 0 460 205" style="width:100%;height:100%;display:block;background:#ffffff;">' +
+        '<text x="230" y="18" font-size="11.5" font-weight="700" fill="#1e293b" text-anchor="middle">' + escHtml(title) + '</text>' +
+        '<line x1="40" y1="30" x2="40" y2="162" stroke="#cbd5e1" stroke-width="1"/>' +
+        '<line x1="40" y1="162" x2="442" y2="162" stroke="#94a3b8" stroke-width="1"/>' +
+        '<line x1="40" y1="118" x2="442" y2="118" stroke="#f1f5f9" stroke-width="1"/>' +
+        '<line x1="40" y1="74" x2="442" y2="74" stroke="#f1f5f9" stroke-width="1"/>' +
+        bars +
+        '<polyline fill="none" stroke="#d97706" stroke-width="2" points="' + polyPts.join(' ') + '"/>' +
+        '<rect x="130" y="188" width="10" height="7" fill="#217346"/><text x="144" y="195" font-size="9.5" fill="#334155">' + escHtml(cs && cs.s1Name ? cs.s1Name : 'Thực đạt') + '</text>' +
+        '<rect x="255" y="188" width="10" height="7" fill="#83be9b"/><text x="269" y="195" font-size="9.5" fill="#334155">' + escHtml(cs && cs.s2Name ? cs.s2Name : 'Chi phí / Chỉ tiêu') + '</text>' +
+      '</svg>'
+    );
+  }
+
+  function mount(rootEl, api) {
+    var pack = api.getContentPack ? api.getContentPack() : null;
+    var tabs = (pack && pack.sheets && Array.isArray(pack.sheets.tabs) && pack.sheets.tabs.length)
+      ? pack.sheets.tabs
+      : [{
+          name: 'Tong_hop_Q4',
+          title: 'BÁO CÁO TỔNG HỢP SỐ LIỆU ĐIỀU HÀNH NĂM 2026 (ĐVT: VNĐ)',
+          subtitle: '320 dòng phát sinh liên tục • Tự động cộng tổng theo nhóm 40 dòng',
+          headers: ['Ngày CT', 'Mã CT', 'Đối tác / Bộ phận', 'Nội dung chi tiết', 'SL', 'Đơn giá', 'Giá trị', 'Chi phí', 'Chênh lệch', 'Trạng thái'],
+          codePrefix: 'XL26-',
+          rowCount: 320,
+          entities: ['Bộ phận A', 'Bộ phận B', 'Chi nhánh Hà Nội', 'Chi nhánh TP.HCM'],
+          items: [{ name: 'Hạng mục nghiệm thu định kỳ', unit: 'Lô', basePrice: 4500000, costRate: 0.72 }],
+          statuses: ['Hoàn thành', 'Đã duyệt']
+        }];
+
+    var activeTabIdx = 0;
+    var sheetCache = {};
+    var selectedRow = 3;
+    var selectedCol = 4;
+    var selectedCellEl = null;
+
+    function getTabData(idx) {
+      if (!sheetCache[idx]) sheetCache[idx] = generateSheetRows(tabs[idx]);
+      return sheetCache[idx];
+    }
+
+    var tabButtonsHtml = '';
+    for (var ti = 0; ti < tabs.length; ti++) {
+      tabButtonsHtml += '<button class="xl-sheet-tab' + (ti === 0 ? ' active' : '') + '" data-tab-idx="' + ti + '">' + escHtml(tabs[ti].name) + '</button>';
+    }
+
+    var colHeadHtml = '<th style="width:36px;"></th>';
+    for (var ci = 0; ci < COLS.length; ci++) {
+      colHeadHtml += '<th data-col="' + ci + '">' + COLS[ci] + '</th>';
+    }
+
+    rootEl.innerHTML =
+      '<div class="xl-titlebar">' +
+        '<div class="xl-tb-left">' +
+          '<span class="xl-app-svg">' + api.getAppIconSvg('excel') + '</span>' +
+          '<div class="xl-autosave"><span>Tự động lưu</span><span class="xl-toggle-track"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#fff;margin-left:14px"></span></span></div>' +
+          '<button class="xl-icon-btn" id="xl-save-btn" title="Lưu bảng tính (Chạm đúp ẩn nhanh)">' + api.icon('save', 14, '#ffffff') + '</button>' +
+          '<button class="xl-icon-btn" title="Hoàn tác">' + api.icon('undo', 14, '#ffffff') + '</button>' +
+          '<button class="xl-icon-btn" title="Làm lại">' + api.icon('redo', 14, '#ffffff') + '</button>' +
+        '</div>' +
+        '<div class="xl-doc-title" id="xl-doc-title">' + escHtml(api.getFilename()) + ' — Excel</div>' +
+        '<div class="xl-tb-right">' +
+          '<div class="xl-search-pill">' + api.icon('search', 12, '#ffffff') + '<span>Tìm kiếm (Alt+Q)</span></div>' +
+          '<button class="xl-share-top">Chia sẻ</button>' +
+          '<span class="xl-avatar">KT</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="xl-ribbon-tabs">' +
+        '<button class="xl-rtab">Tệp</button>' +
+        '<button class="xl-rtab active">Trang đầu</button>' +
+        '<button class="xl-rtab">Chèn</button>' +
+        '<button class="xl-rtab">Bố cục trang</button>' +
+        '<button class="xl-rtab">Công thức</button>' +
+        '<button class="xl-rtab">Dữ liệu</button>' +
+        '<button class="xl-rtab">Xem lại</button>' +
+        '<button class="xl-rtab">Xem</button>' +
+      '</div>' +
+      '<div class="xl-ribbon-bar">' +
+        '<div class="xl-rgroup"><div class="xl-rgroup-body"><button class="xl-rbtn-lg">' + api.icon('paste', 20, '#217346') + '<span>Dán</span></button><div class="xl-rgroup-col"><button class="xl-rbtn">' + api.icon('cut', 13, '#444') + ' Cắt</button><button class="xl-rbtn">' + api.icon('copy', 13, '#444') + ' Chép</button></div></div><div class="xl-rgroup-label">Bảng tạm</div></div>' +
+        '<div class="xl-sep"></div>' +
+        '<div class="xl-rgroup"><div class="xl-rgroup-body"><div class="xl-rgroup-col"><div class="xl-rgroup-row"><select class="xl-rselect" style="width:96px"><option>Calibri</option><option>Arial</option><option>Tahoma</option></select><select class="xl-rselect" style="width:42px"><option>11</option><option>10</option><option>12</option></select></div><div class="xl-rgroup-row"><button class="xl-rbtn"><strong>B</strong></button><button class="xl-rbtn"><em>I</em></button><button class="xl-rbtn"><u>U</u></button><button class="xl-rbtn">' + api.icon('borders', 12, '#444') + '</button></div></div></div><div class="xl-rgroup-label">Phông chữ</div></div>' +
+        '<div class="xl-sep"></div>' +
+        '<div class="xl-rgroup"><div class="xl-rgroup-body"><div class="xl-rgroup-col"><div class="xl-rgroup-row"><button class="xl-rbtn">' + api.icon('alignLeft', 13, '#444') + '</button><button class="xl-rbtn">' + api.icon('alignCenter', 13, '#444') + '</button><button class="xl-rbtn">' + api.icon('alignRight', 13, '#444') + '</button></div><div class="xl-rgroup-row"><button class="xl-rbtn">Gộp ô</button><button class="xl-rbtn">Ngắt dòng</button></div></div></div><div class="xl-rgroup-label">Căn chỉnh</div></div>' +
+        '<div class="xl-sep"></div>' +
+        '<div class="xl-rgroup"><div class="xl-rgroup-body"><div class="xl-rgroup-col"><select class="xl-rselect" style="width:92px"><option>Kế toán (₫)</option><option>Số thập phân</option><option>Phần trăm</option></select><div class="xl-rgroup-row"><button class="xl-rbtn">000</button><button class="xl-rbtn">%</button><button class="xl-rbtn">.00</button></div></div></div><div class="xl-rgroup-label">Số liệu</div></div>' +
+        '<div class="xl-sep"></div>' +
+        '<div class="xl-rgroup"><div class="xl-rgroup-body"><button class="xl-rbtn-lg" id="xl-insert-chart-btn" title="Vẽ vùng biểu đồ nhúng mới">' + api.icon('chartInsert', 20, '#217346') + '<span>Biểu đồ</span></button><button class="xl-rbtn-lg">' + api.icon('autoSum', 20, '#217346') + '<span>AutoSum</span></button><button class="xl-rbtn-lg">' + api.icon('sortFilter', 20, '#217346') + '<span>Bộ lọc</span></button></div><div class="xl-rgroup-label">Phân tích &amp; Dữ liệu</div></div>' +
+      '</div>' +
+      '<div class="xl-formula-bar">' +
+        '<input class="xl-name-box" id="xl-name-box" value="E4" readonly/>' +
+        '<span class="xl-fx-label">fx</span>' +
+        '<input class="xl-fx-input" id="xl-fx-input" value=""/>' +
+      '</div>' +
+      '<div class="xl-workspace" id="xl-workspace">' +
+        '<table class="xl-table" id="xl-table">' +
+          '<thead><tr id="xl-col-headers">' + colHeadHtml + '</tr></thead>' +
+          '<tbody id="xl-tbody"></tbody>' +
+        '</table>' +
+        '<div class="xl-chart-slot az5-slot" data-slot-id="xl-main-chart" data-slot-label="Biểu đồ tổng hợp Excel" data-video-slot="chart">' +
+          '<div class="xl-camo-chart">' + buildExcelChartSvg(pack) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="xl-sheet-bar" id="xl-sheet-bar">' +
+        tabButtonsHtml +
+        '<span style="padding:0 8px;color:#64748b;font-size:13px;">+</span>' +
+      '</div>' +
+      '<div class="xl-statusbar">' +
+        '<span id="xl-status-left">Sẵn sàng • Đã tải 320+ dòng dữ liệu</span>' +
+        '<div id="xl-status-right" style="display:flex;align-items:center;gap:10px;"><span>100%</span></div>' +
+      '</div>';
+
+    var workspace = document.getElementById('xl-workspace');
+    var tbody = document.getElementById('xl-tbody');
+    var colHdrRow = document.getElementById('xl-col-headers');
+    var nameBox = document.getElementById('xl-name-box');
+    var fxInput = document.getElementById('xl-fx-input');
+    var statusLeft = document.getElementById('xl-status-left');
+    var statusRight = document.getElementById('xl-status-right');
+
+    statusRight.insertBefore(api.createStealthBar({ hideOverlaySelect: false }), statusRight.firstChild);
+    api.bindTouchBoss(document.getElementById('xl-save-btn'));
+    api.bindTouchBoss(document.getElementById('xl-doc-title'));
+
+    var rtabs = rootEl.querySelectorAll('.xl-rtab');
+    for (var rt = 0; rt < rtabs.length; rt++) {
+      rtabs[rt].addEventListener('click', function () {
+        for (var k = 0; k < rtabs.length; k++) rtabs[k].classList.remove('active');
+        this.classList.add('active');
+      });
+    }
+
+    document.getElementById('xl-insert-chart-btn').addEventListener('click', function () {
+      api.startDrawRegion();
+    });
+
+    function getCellDisplay(rowObj, c) {
+      if (rowObj.type === 'data') {
+        if (c === 6 || c === 8) return fmtNum(rowObj.num[c]);
+        return rowObj.raw[c] || '';
+      }
+      if (rowObj.type === 'subtotal' || rowObj.type === 'total') {
+        if (c === 6 || c === 7 || c === 8) return fmtNum(rowObj.num[c]);
+        return rowObj.raw[c] || '';
+      }
+      return rowObj.raw[c] || '';
+    }
+
+    function renderActiveSheet() {
+      var data = getTabData(activeTabIdx);
+      var rows = data.rows;
+      var parts = [];
+
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var trClass = '';
+        if (row.type === 'subtotal') trClass = ' class="subtotal-row"';
+        parts.push('<tr' + trClass + ' data-row="' + r + '"><th class="xl-row-hdr">' + (r + 1) + '</th>');
+
+        if (row.type === 'banner') {
+          parts.push('<td class="xl-cell header-row" colspan="10" data-r="' + r + '" data-c="0" style="text-align:left;padding-left:8px;">' + escHtml(row.text) + '</td>');
+        } else if (row.type === 'subtitle') {
+          parts.push('<td class="xl-cell" colspan="10" data-r="' + r + '" data-c="0" style="background:#f8fafc;color:#475569;font-style:italic;padding-left:8px;">' + escHtml(row.text) + '</td>');
+        } else if (row.type === 'colhead') {
+          for (var ch = 0; ch < 10; ch++) {
+            parts.push('<td class="xl-cell header-row" data-r="' + r + '" data-c="' + ch + '">' + escHtml(row.raw[ch] || '') + '</td>');
+          }
+        } else {
+          for (var c = 0; c < 10; c++) {
+            var cls = 'xl-cell';
+            if (row.type === 'total') cls += ' total-cell';
+            if (c >= 4 && c <= 8) cls += ' num';
+            var editable = (row.type === 'data' && c !== 6 && c !== 8) ? ' contenteditable="true"' : '';
+            parts.push('<td class="' + cls + '" data-r="' + r + '" data-c="' + c + '"' + editable + '>' + escHtml(getCellDisplay(row, c)) + '</td>');
+          }
+        }
+        parts.push('</tr>');
+      }
+      tbody.innerHTML = parts.join('');
+      selectedCellEl = null;
+      selectCell(3, 4);
+      if (statusLeft) {
+        statusLeft.textContent = 'Sheet "' + tabs[activeTabIdx].name + '" • ' + (tabs[activeTabIdx].rowCount || 0) + ' dòng dữ liệu';
+      }
+    }
+
+    function getCellEl(r, c) {
+      return tbody.querySelector('td[data-r="' + r + '"][data-c="' + c + '"]');
+    }
+
+    function selectCell(r, c) {
+      if (selectedCellEl) selectedCellEl.classList.remove('selected');
+      var prevActiveHdrs = rootEl.querySelectorAll('.xl-hdr-active');
+      for (var p = 0; p < prevActiveHdrs.length; p++) prevActiveHdrs[p].classList.remove('xl-hdr-active');
+
+      selectedRow = r;
+      selectedCol = c;
+      var td = getCellEl(r, c);
+      if (td) {
+        td.classList.add('selected');
+        selectedCellEl = td;
+      }
+      var colTh = colHdrRow.querySelector('th[data-col="' + c + '"]');
+      if (colTh) colTh.classList.add('xl-hdr-active');
+      var tr = tbody.querySelector('tr[data-row="' + r + '"] .xl-row-hdr');
+      if (tr) tr.classList.add('xl-hdr-active');
+
+      var data = getTabData(activeTabIdx);
+      var rowObj = data.rows[r];
+      if (nameBox) nameBox.value = COLS[c] + (r + 1);
+      if (fxInput && rowObj) {
+        if (rowObj.type === 'banner' || rowObj.type === 'subtitle') {
+          fxInput.value = rowObj.text || '';
+        } else {
+          fxInput.value = rowObj.raw[c] != null ? rowObj.raw[c] : '';
+        }
+      }
+      if (statusLeft && rowObj && rowObj.type === 'data') {
+        statusLeft.textContent = 'Tổng cộng dòng ' + (r + 1) + ': Giá trị = ' + fmtNum(rowObj.num[6]) + ' ₫ • Chênh lệch = ' + fmtNum(rowObj.num[8]) + ' ₫';
+      }
+    }
+
+    function applyIncrementalUpdate(r, c, newText) {
+      var data = getTabData(activeTabIdx);
+      var row = data.rows[r];
+      if (!row || row.type !== 'data') return;
+
+      if (c === 4 || c === 5 || c === 7) {
+        var val = parseNumberClean(newText);
+        row.num[c] = val;
+        row.raw[c] = (c === 4) ? String(val) : fmtNum(val);
+        row.num[6] = row.num[4] * row.num[5];
+        row.num[8] = row.num[6] - row.num[7];
+
+        var tdG = getCellEl(r, 6);
+        var tdI = getCellEl(r, 8);
+        if (tdG) tdG.textContent = fmtNum(row.num[6]);
+        if (tdI) tdI.textContent = fmtNum(row.num[8]);
+
+        // Recompute enclosing subtotal (if any) without rebuilding table
+        for (var s = 0; s < data.subtotalRowIndices.length; s++) {
+          var subIdx = data.subtotalRowIndices[s];
+          var subRow = data.rows[subIdx];
+          if (subRow.blockIndices && subRow.blockIndices.indexOf(r) !== -1) {
+            var gS = 0, hS = 0, iS = 0;
+            for (var k = 0; k < subRow.blockIndices.length; k++) {
+              var dr = data.rows[subRow.blockIndices[k]];
+              gS += dr.num[6];
+              hS += dr.num[7];
+              iS += dr.num[8];
+            }
+            subRow.num[6] = gS;
+            subRow.num[7] = hS;
+            subRow.num[8] = iS;
+            var sG = getCellEl(subIdx, 6);
+            var sH = getCellEl(subIdx, 7);
+            var sI = getCellEl(subIdx, 8);
+            if (sG) sG.textContent = fmtNum(gS);
+            if (sH) sH.textContent = fmtNum(hS);
+            if (sI) sI.textContent = fmtNum(iS);
+            break;
+          }
+        }
+
+        // Recompute Grand Total row incrementally
+        var totRow = data.rows[data.totalRowIdx];
+        if (totRow && totRow.allDataIndices) {
+          var gg = 0, gh = 0, gi = 0;
+          for (var a = 0; a < totRow.allDataIndices.length; a++) {
+            var ad = data.rows[totRow.allDataIndices[a]];
+            gg += ad.num[6];
+            gh += ad.num[7];
+            gi += ad.num[8];
+          }
+          totRow.num[6] = gg;
+          totRow.num[7] = gh;
+          totRow.num[8] = gi;
+          var tG = getCellEl(data.totalRowIdx, 6);
+          var tH = getCellEl(data.totalRowIdx, 7);
+          var tI = getCellEl(data.totalRowIdx, 8);
+          if (tG) tG.textContent = fmtNum(gg);
+          if (tH) tH.textContent = fmtNum(gh);
+          if (tI) tI.textContent = fmtNum(gi);
+        }
+      } else {
+        row.raw[c] = newText;
+      }
+
+      if (fxInput && selectedRow === r && selectedCol === c) {
+        fxInput.value = row.raw[c] || '';
+      }
+    }
+
+    tbody.addEventListener('click', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      var r = parseInt(td.getAttribute('data-r'), 10);
+      var c = parseInt(td.getAttribute('data-c'), 10);
+      selectCell(r, c);
+    });
+
+    tbody.addEventListener('focusout', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      var r = parseInt(td.getAttribute('data-r'), 10);
+      var c = parseInt(td.getAttribute('data-c'), 10);
+      var data = getTabData(activeTabIdx);
+      var row = data.rows[r];
+      if (!row || row.type !== 'data') return;
+      if (c === 4 || c === 5 || c === 7) {
+        applyIncrementalUpdate(r, c, td.textContent);
+        td.textContent = getCellDisplay(row, c);
+      } else if (c !== 6 && c !== 8) {
+        row.raw[c] = td.textContent;
+      }
+    });
+
+    tbody.addEventListener('input', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      var r = parseInt(td.getAttribute('data-r'), 10);
+      var c = parseInt(td.getAttribute('data-c'), 10);
+      applyIncrementalUpdate(r, c, td.textContent);
+    });
+
+    if (fxInput) {
+      fxInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var td = getCellEl(selectedRow, selectedCol);
+          if (td && td.getAttribute('contenteditable') === 'true') {
+            applyIncrementalUpdate(selectedRow, selectedCol, fxInput.value);
+            var data = getTabData(activeTabIdx);
+            td.textContent = getCellDisplay(data.rows[selectedRow], selectedCol);
+          }
+        }
+      });
+    }
+
+    var sheetBtns = rootEl.querySelectorAll('#xl-sheet-bar .xl-sheet-tab');
+    for (var sb = 0; sb < sheetBtns.length; sb++) {
+      sheetBtns[sb].addEventListener('click', function () {
+        var idx = parseInt(this.getAttribute('data-tab-idx'), 10) || 0;
+        activeTabIdx = idx;
+        for (var k = 0; k < sheetBtns.length; k++) sheetBtns[k].classList.remove('active');
+        this.classList.add('active');
+        renderActiveSheet();
+        if (workspace) workspace.scrollTop = 0;
+      });
+    }
+
+    renderActiveSheet();
+    api.syncSlots();
+
+    return {
+      customSlotHost: workspace,
+      dragBarTitle: 'Biểu đồ bảng tính Excel',
+      createCustomSlot: function () { return null; },
+      onStateChange: function () {
+        var dt = document.getElementById('xl-doc-title');
+        if (dt) dt.textContent = api.getFilename() + ' — Excel';
+      },
+      unmount: function () {}
+    };
   }
 
   global.AZ5Office.registerSkin('excel', {
-    mount: function (container, api) {
-      var sheetNames = Object.keys(SHEETS);
-      var activeSheet = sheetNames[0];
-      var sheetStore = JSON.parse(JSON.stringify(SHEETS));
-      var selectedAddr = 'B2';
-
-      var el = document.createElement('div');
-      el.className = 'skin-excel';
-      el.innerHTML =
-        '<div class="xl-titlebar">' +
-          '<div class="xl-tb-left">' +
-            '<button type="button" class="xl-icon-btn" id="xl-save-boss" title="Lưu nhanh (Chạm để ẩn video)">💾</button>' +
-            '<span class="xl-doc-title" data-az5-filename title="Nhấn đúp để ẩn video nhanh"></span>' +
-          '</div>' +
-          '<div class="xl-tb-right">' +
-            '<button type="button" class="xl-icon-btn az5-hide-sm" id="xl-switch-btn" title="Đổi ứng dụng">⇄</button>' +
-            '<button type="button" class="xl-icon-btn" id="xl-cfg-btn" title="Cài đặt">⚙</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="xl-ribbon-tabs">' +
-          '<span class="xl-rtab">File</span>' +
-          '<span class="xl-rtab active">Home</span>' +
-          '<span class="xl-rtab">Insert</span>' +
-          '<span class="xl-rtab">Page Layout</span>' +
-          '<span class="xl-rtab">Formulas</span>' +
-          '<span class="xl-rtab">Data</span>' +
-          '<span class="xl-rtab">Review</span>' +
-          '<span class="xl-rtab">View</span>' +
-        '</div>' +
-        '<div class="xl-ribbon-bar">' +
-          '<button type="button" class="xl-rbtn">📋 Paste</button>' +
-          '<span class="xl-sep"></span>' +
-          '<button type="button" class="xl-rbtn">Calibri</button>' +
-          '<button type="button" class="xl-rbtn">11</button>' +
-          '<span class="xl-sep"></span>' +
-          '<button type="button" class="xl-rbtn"><b>B</b></button>' +
-          '<button type="button" class="xl-rbtn"><i>I</i></button>' +
-          '<button type="button" class="xl-rbtn"><u>U</u></button>' +
-          '<span class="xl-sep"></span>' +
-          '<button type="button" class="xl-rbtn">∑ AutoSum</button>' +
-          '<button type="button" class="xl-rbtn">Sort &amp; Filter</button>' +
-        '</div>' +
-        '<div class="xl-formula-bar">' +
-          '<input type="text" class="xl-name-box" id="xl-name-box" value="B2" readonly>' +
-          '<span class="xl-fx-label">fx</span>' +
-          '<input type="text" class="xl-fx-input" id="xl-fx-input" placeholder="Nhập giá trị hoặc công thức =SUM(B2:D2)">' +
-        '</div>' +
-        '<div class="xl-workspace" id="xl-workspace">' +
-          '<table class="xl-table" id="xl-table"></table>' +
-          '<div class="xl-boss-chart">' +
-            '<div style="font-weight:700;font-size:12px;color:#185c37;margin-bottom:8px">Biểu đồ Tổng hợp Doanh thu Q4/2026 (Triệu VNĐ)</div>' +
-            '<svg viewBox="0 0 400 150" style="width:100%;height:140px;display:block">' +
-              '<line x1="30" y1="125" x2="385" y2="125" stroke="#cbd5e1" stroke-width="1"/>' +
-              '<line x1="30" y1="85" x2="385" y2="85" stroke="#e2e8f0" stroke-dasharray="3,3"/>' +
-              '<line x1="30" y1="45" x2="385" y2="45" stroke="#e2e8f0" stroke-dasharray="3,3"/>' +
-              '<rect x="55" y="62" width="34" height="63" fill="#217346" rx="2"/>' +
-              '<rect x="96" y="48" width="34" height="77" fill="#34a853" rx="2"/>' +
-              '<rect x="165" y="42" width="34" height="83" fill="#217346" rx="2"/>' +
-              '<rect x="206" y="30" width="34" height="95" fill="#34a853" rx="2"/>' +
-              '<rect x="275" y="34" width="34" height="91" fill="#217346" rx="2"/>' +
-              '<rect x="316" y="18" width="34" height="107" fill="#34a853" rx="2"/>' +
-              '<text x="90" y="142" font-size="11" fill="#475569" text-anchor="middle">Tháng 10</text>' +
-              '<text x="200" y="142" font-size="11" fill="#475569" text-anchor="middle">Tháng 11</text>' +
-              '<text x="310" y="142" font-size="11" fill="#475569" text-anchor="middle">Tháng 12</text>' +
-            '</svg>' +
-          '</div>' +
-        '</div>' +
-        '<div class="xl-sheet-bar" id="xl-sheet-bar"></div>' +
-        '<div class="xl-statusbar">' +
-          '<span id="xl-status-left">Ready</span>' +
-          '<div id="xl-status-right"></div>' +
-        '</div>';
-
-      container.appendChild(el);
-
-      var tableEl = el.querySelector('#xl-table');
-      var nameBoxEl = el.querySelector('#xl-name-box');
-      var fxInputEl = el.querySelector('#xl-fx-input');
-      var sheetBarEl = el.querySelector('#xl-sheet-bar');
-      var workspaceEl = el.querySelector('#xl-workspace');
-      var statusLeftEl = el.querySelector('#xl-status-left');
-      var statusRightEl = el.querySelector('#xl-status-right');
-
-      var stealthBar = api.createStealthBar({ bossLabel: '⊞' });
-      statusRightEl.appendChild(stealthBar);
-
-      el.querySelector('#xl-save-boss').addEventListener('click', function () { api.toggleBossKey(); });
-      el.querySelector('#xl-cfg-btn').addEventListener('click', function () { api.openSettings(); });
-      el.querySelector('#xl-switch-btn').addEventListener('click', function () { api.cycleApp(); });
-      api.bindTouchBoss(el.querySelector('[data-az5-filename]'));
-
-      function renderTable() {
-        var data = sheetStore[activeSheet];
-        var html = '<thead><tr><th style="width:38px"></th>';
-        for (var c = 0; c < COLS.length; c++) {
-          html += '<th>' + COLS[c] + '</th>';
-        }
-        html += '</tr></thead><tbody>';
-
-        for (var r = 1; r <= ROWS; r++) {
-          html += '<tr><td class="xl-row-hdr">' + r + '</td>';
-          for (var c2 = 0; c2 < COLS.length; c2++) {
-            var addr = COLS[c2] + r;
-            var raw = data[addr] !== undefined ? String(data[addr]) : '';
-            var resolved = evalFormula(raw, data);
-            var isNum = resolved !== '' && !isNaN(Number(resolved));
-            var cls = 'xl-cell';
-            if (r === 1 && raw) cls += ' hdr-cell';
-            if ((r === 7 && activeSheet === 'Báo cáo Q4') || (r === 6 && activeSheet !== 'Báo cáo Q4')) cls += ' total-cell';
-            if (isNum) cls += ' num';
-            if (addr === selectedAddr) cls += ' selected';
-            html += '<td class="' + cls + '" data-addr="' + addr + '" contenteditable="true">' + formatDisplay(resolved) + '</td>';
-          }
-          html += '</tr>';
-        }
-        html += '</tbody>';
-        tableEl.innerHTML = html;
-
-        var rawSel = data[selectedAddr] !== undefined ? String(data[selectedAddr]) : '';
-        nameBoxEl.value = selectedAddr;
-        fxInputEl.value = rawSel;
-        statusLeftEl.textContent = 'Ready  |  Ô: ' + selectedAddr + (rawSel ? '  |  Giá trị: ' + formatDisplay(evalFormula(rawSel, data)) : '');
-      }
-
-      function renderSheetTabs() {
-        sheetBarEl.innerHTML = '';
-        for (var i = 0; i < sheetNames.length; i++) {
-          (function (name) {
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'xl-sheet-tab' + (name === activeSheet ? ' active' : '');
-            btn.textContent = name;
-            btn.addEventListener('click', function () {
-              activeSheet = name;
-              selectedAddr = 'A1';
-              renderSheetTabs();
-              renderTable();
-            });
-            sheetBarEl.appendChild(btn);
-          })(sheetNames[i]);
-        }
-      }
-
-      tableEl.addEventListener('focusin', function (e) {
-        var td = e.target.closest('td.xl-cell');
-        if (!td) return;
-        selectedAddr = td.getAttribute('data-addr');
-        var prev = tableEl.querySelector('td.xl-cell.selected');
-        if (prev) prev.classList.remove('selected');
-        td.classList.add('selected');
-        var data = sheetStore[activeSheet];
-        var raw = data[selectedAddr] !== undefined ? String(data[selectedAddr]) : '';
-        nameBoxEl.value = selectedAddr;
-        fxInputEl.value = raw;
-        if (raw.startsWith('=')) td.textContent = raw;
-      });
-
-      tableEl.addEventListener('focusout', function (e) {
-        var td = e.target.closest('td.xl-cell');
-        if (!td) return;
-        var addr = td.getAttribute('data-addr');
-        var val = td.textContent.trim();
-        sheetStore[activeSheet][addr] = val;
-        renderTable();
-      });
-
-      tableEl.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          var td = e.target.closest('td.xl-cell');
-          if (td) td.blur();
-        }
-      });
-
-      fxInputEl.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          sheetStore[activeSheet][selectedAddr] = fxInputEl.value.trim();
-          renderTable();
-        }
-      });
-
-      renderSheetTabs();
-      renderTable();
-
-      return {
-        videoSlot: workspaceEl,
-        dragBarTitle: 'Chart 1 — Biểu đồ doanh thu Q4',
-        darkBox: false
-      };
-    }
+    id: 'excel',
+    name: 'Microsoft Excel',
+    themeTone: 'light',
+    defaultBg: '#ffffff',
+    mount: mount
   });
 })(window);

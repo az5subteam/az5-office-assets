@@ -1,252 +1,476 @@
+/* ==========================================================================
+   AZ5 Office Mode — Skin: Google Sheets (320+ Rows / 60fps Incremental DOM)
+   ========================================================================== */
 (function (global) {
   'use strict';
 
   var COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-  var ROWS = 20;
 
-  var SHEETS = {
-    'Kế hoạch T12': {
-      A1: 'Hạng mục', B1: 'Tuần 1', C1: 'Tuần 2', D1: 'Tuần 3', E1: 'Tổng cộng',
-      A2: 'Chi phí Ads FB', B2: '12000', C2: '15000', D2: '18000', E2: '=SUM(B2:D2)',
-      A3: 'Chi phí Google', B3: '18000', C3: '21000', D3: '24000', E3: '=SUM(B3:D3)',
-      A4: 'Sản xuất nội dung', B4: '8000', C4: '9500', D4: '11000', E4: '=SUM(B4:D4)',
-      A5: 'Sự kiện cuối năm', B5: '25000', C5: '30000', D5: '35000', E5: '=SUM(B5:D5)',
-      A6: 'TỔNG CHI', B6: '=SUM(B2:B5)', C6: '=SUM(C2:C5)', D6: '=SUM(D2:D5)', E6: '=SUM(E2:E5)'
-    },
-    'Data khách hàng': {
-      A1: 'Mã KH', B1: 'Doanh nghiệp', C1: 'Khu vực', D1: 'Giá trị HĐ', E1: 'Trạng thái',
-      A2: 'KH01', B2: 'Công ty CP An Phát', C2: 'Hà Nội', D2: '145000', E2: 'Đã ký',
-      A3: 'KH02', B3: 'TNHH Thương mại Sao Mai', C3: 'TP.HCM', D3: '210000', E3: 'Đang triển khai',
-      A4: 'KH03', B4: 'Tập đoàn Minh Long', C4: 'Đà Nẵng', D4: '180000', E4: 'Đã ký',
-      A5: 'TỔNG', B5: '3 khách hàng', C5: '', D5: '=SUM(D2:D4)', E5: ''
-    },
-    'Ngân sách MKT': {
-      A1: 'Kênh', B1: 'Dự kiến', C1: 'Thực tế', D1: 'Còn lại', E1: 'Tỷ lệ',
-      A2: 'Facebook Ads', B2: '50000', C2: '45000', D2: '5000', E2: '90%',
-      A3: 'Google Search', B3: '70000', C3: '63000', D3: '7000', E3: '90%',
-      A4: 'TikTok Shop', B4: '40000', C4: '32000', D4: '8000', E4: '80%',
-      A5: 'TỔNG', B5: '=SUM(B2:B4)', C5: '=SUM(C2:C4)', D5: '=SUM(D2:D4)', E5: ''
-    }
-  };
-
-  function colToIndex(c) {
-    return COLS.indexOf(String(c).toUpperCase());
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  function evalFormula(raw, sheetData) {
-    if (typeof raw !== 'string') return '';
-    var trimmed = raw.trim();
-    if (!trimmed.startsWith('=')) return trimmed;
+  function parseNumberClean(str) {
+    if (typeof str === 'number') return isFinite(str) ? str : 0;
+    var s = String(str || '').trim();
+    if (!s) return 0;
+    var neg = s.charAt(0) === '-';
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch >= '0' && ch <= '9') out += ch;
+    }
+    if (!out) return 0;
+    var n = parseInt(out, 10);
+    return neg ? -n : n;
+  }
 
-    var upper = trimmed.toUpperCase();
-    if (upper.startsWith('=SUM(') && upper.endsWith(')')) {
-      var inside = upper.slice(5, -1).trim();
-      var parts = inside.split(':');
-      if (parts.length === 2) {
-        var c1 = colToIndex(parts[0].charAt(0));
-        var r1 = parseInt(parts[0].slice(1), 10);
-        var c2 = colToIndex(parts[1].charAt(0));
-        var r2 = parseInt(parts[1].slice(1), 10);
-        if (c1 >= 0 && c2 >= 0 && !isNaN(r1) && !isNaN(r2)) {
-          var sum = 0;
-          for (var r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
-            for (var c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
-              var key = COLS[c] + r;
-              var val = sheetData[key] || '';
-              var resolved = String(val).trim().startsWith('=') ? evalFormula(val, sheetData) : val;
-              var num = parseFloat(String(resolved).replace(/,/g, ''));
-              if (!isNaN(num)) sum += num;
-            }
-          }
-          return String(Math.round(sum * 100) / 100);
+  function fmtNum(n) {
+    if (n == null || isNaN(n)) return '0';
+    return Math.round(n).toLocaleString('vi-VN');
+  }
+
+  function padNum(n, width) {
+    var s = String(n);
+    while (s.length < width) s = '0' + s;
+    return s;
+  }
+
+  function makeDateStr(index) {
+    var dayOffset = index % 175;
+    var d = new Date(2026, 6, 1 + dayOffset);
+    return padNum(d.getDate(), 2) + '/' + padNum(d.getMonth() + 1, 2) + '/2026';
+  }
+
+  function generateRows(tab) {
+    var count = tab.rowCount || 320;
+    var entities = tab.entities || ['Đối tác nội bộ'];
+    var items = tab.items || [{ name: 'Hạng mục công việc', unit: 'Lô', basePrice: 2000000, costRate: 0.7 }];
+    var statuses = tab.statuses || ['Hoàn tất'];
+    var prefix = tab.codePrefix || 'GS-';
+
+    var rows = [];
+    rows.push({ type: 'banner', text: tab.title || 'BẢNG TÍNH DỮ LIỆU TRỰC TUYẾN', raw: [], num: [0,0,0,0,0,0,0,0,0,0] });
+    rows.push({ type: 'subtitle', text: tab.subtitle || 'Cập nhật tự động theo nhóm nghiệp vụ', raw: [], num: [0,0,0,0,0,0,0,0,0,0] });
+    rows.push({ type: 'colhead', raw: (tab.headers || COLS).slice(0, 10), num: [0,0,0,0,0,0,0,0,0,0] });
+
+    var groupBlock = [];
+    var subtotalRowIndices = [];
+    var allDataIndices = [];
+
+    for (var i = 0; i < count; i++) {
+      var ent = entities[(i * 7 + (i % 5)) % entities.length];
+      var itm = items[(i * 3 + (i % 4)) % items.length];
+      var st = statuses[(i + Math.floor(i / 7)) % statuses.length];
+      var code = prefix + padNum(2001 + i, 4);
+      var qty = 2 + ((i * 5 + 3) % 24);
+      var unitPrice = Math.round(itm.basePrice * (0.92 + ((i % 7) * 0.03)));
+      var gross = qty * unitPrice;
+      var cost = Math.round(gross * (itm.costRate || 0.7));
+      var diff = gross - cost;
+
+      var rowIdx = rows.length;
+      var excelR = rowIdx + 1;
+      rows.push({
+        type: 'data',
+        raw: [
+          makeDateStr(i), code, ent, itm.name,
+          String(qty), fmtNum(unitPrice),
+          '=E' + excelR + '*F' + excelR,
+          fmtNum(cost),
+          '=G' + excelR + '-H' + excelR,
+          st
+        ],
+        num: [0, 0, 0, 0, qty, unitPrice, gross, cost, diff, 0]
+      });
+      groupBlock.push(rowIdx);
+      allDataIndices.push(rowIdx);
+
+      if (count >= 80 && groupBlock.length === 40 && i < count - 1) {
+        var stR = groupBlock[0] + 1;
+        var enR = groupBlock[groupBlock.length - 1] + 1;
+        var gs = 0, hs = 0, is = 0;
+        for (var b = 0; b < groupBlock.length; b++) {
+          var dr = rows[groupBlock[b]];
+          gs += dr.num[6]; hs += dr.num[7]; is += dr.num[8];
         }
+        var subIdx = rows.length;
+        rows.push({
+          type: 'subtotal',
+          blockIndices: groupBlock.slice(),
+          raw: ['', '', 'Cộng nhóm (' + stR + '–' + enR + ')', '40 dòng phát sinh', '', '', '=SUM(G' + stR + ':G' + enR + ')', '=SUM(H' + stR + ':H' + enR + ')', '=SUM(I' + stR + ':I' + enR + ')', 'Đã kiểm tra'],
+          num: [0, 0, 0, 0, 0, 0, gs, hs, is, 0]
+        });
+        subtotalRowIndices.push(subIdx);
+        groupBlock = [];
       }
     }
-    return trimmed;
+
+    if (count >= 80 && groupBlock.length > 0 && subtotalRowIndices.length > 0) {
+      var sR2 = groupBlock[0] + 1;
+      var eR2 = groupBlock[groupBlock.length - 1] + 1;
+      var gs2 = 0, hs2 = 0, is2 = 0;
+      for (var b2 = 0; b2 < groupBlock.length; b2++) {
+        var dr2 = rows[groupBlock[b2]];
+        gs2 += dr2.num[6]; hs2 += dr2.num[7]; is2 += dr2.num[8];
+      }
+      var subIdx2 = rows.length;
+      rows.push({
+        type: 'subtotal',
+        blockIndices: groupBlock.slice(),
+        raw: ['', '', 'Cộng nhóm cuối (' + sR2 + '–' + eR2 + ')', groupBlock.length + ' dòng', '', '', '=SUM(G' + sR2 + ':G' + eR2 + ')', '=SUM(H' + sR2 + ':H' + eR2 + ')', '=SUM(I' + sR2 + ':I' + eR2 + ')', 'Đã kiểm tra'],
+        num: [0, 0, 0, 0, 0, 0, gs2, hs2, is2, 0]
+      });
+      subtotalRowIndices.push(subIdx2);
+    }
+
+    var gg = 0, gh = 0, gi = 0;
+    for (var a = 0; a < allDataIndices.length; a++) {
+      var ad = rows[allDataIndices[a]];
+      gg += ad.num[6]; gh += ad.num[7]; gi += ad.num[8];
+    }
+    var lastR = rows.length;
+    rows.push({
+      type: 'total',
+      allDataIndices: allDataIndices,
+      subtotalRowIndices: subtotalRowIndices,
+      raw: ['', 'TỔNG CỘNG', 'Toàn bộ ' + count + ' dòng', 'Công thức SUM tự động', '', '', '=SUM(G4:G' + lastR + ')', '=SUM(H4:H' + lastR + ')', '=SUM(I4:I' + lastR + ')', 'Khớp 100%'],
+      num: [0, 0, 0, 0, 0, 0, gg, gh, gi, 0]
+    });
+
+    return { rows: rows, subtotalRowIndices: subtotalRowIndices, totalRowIdx: rows.length - 1 };
   }
 
-  function formatDisplay(val) {
-    if (val === '' || val === null || val === undefined) return '';
-    var str = String(val);
-    var num = Number(str);
-    if (!isNaN(num) && str.trim() !== '' && Math.abs(num) >= 1000) {
-      return num.toLocaleString('vi-VN');
+  function buildSheetsChartSvg(pack, compact) {
+    var cs = pack && pack.sheets && pack.sheets.chartSeries ? pack.sheets.chartSeries : null;
+    var labels = cs && cs.labels ? cs.labels : ['T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+    var s1 = cs && cs.s1 ? cs.s1 : [48, 52, 55, 61, 67, 74];
+    var s2 = cs && cs.s2 ? cs.s2 : [34, 37, 39, 43, 47, 51];
+    var maxV = 1;
+    for (var i = 0; i < s1.length; i++) {
+      if (s1[i] > maxV) maxV = s1[i];
+      if (s2[i] > maxV) maxV = s2[i];
     }
-    return str;
+    var bars = '';
+    for (var j = 0; j < labels.length; j++) {
+      var x0 = 42 + j * 56;
+      var h1 = Math.max(10, Math.round((s1[j] / maxV) * 102));
+      var h2 = Math.max(8, Math.round((s2[j] / maxV) * 102));
+      bars += '<rect x="' + x0 + '" y="' + (142 - h1) + '" width="16" height="' + h1 + '" rx="2" fill="#1e8e3e"/>';
+      bars += '<rect x="' + (x0 + 19) + '" y="' + (142 - h2) + '" width="16" height="' + h2 + '" rx="2" fill="#a8dab5"/>';
+      bars += '<text x="' + (x0 + 17) + '" y="156" font-size="9.5" fill="#5f6368" text-anchor="middle">' + escHtml(labels[j]) + '</text>';
+    }
+    var title = compact ? 'Phân tích nhanh theo tháng' : ((pack && pack.sheets && pack.sheets.chartTitle) || 'Biểu đồ phân tích số liệu');
+    return (
+      '<svg viewBox="0 0 390 180" style="width:100%;height:100%;display:block;background:#ffffff;">' +
+        '<text x="195" y="16" font-size="11" font-weight="600" fill="#202124" text-anchor="middle">' + escHtml(title) + '</text>' +
+        '<line x1="30" y1="28" x2="30" y2="142" stroke="#dadce0" stroke-width="1"/>' +
+        '<line x1="30" y1="142" x2="375" y2="142" stroke="#9aa0a6" stroke-width="1"/>' +
+        bars +
+        '<rect x="112" y="165" width="9" height="6" fill="#1e8e3e"/><text x="125" y="171" font-size="9" fill="#3c4043">' + escHtml(cs && cs.s1Name ? cs.s1Name : 'Thực đạt') + '</text>' +
+        '<rect x="215" y="165" width="9" height="6" fill="#a8dab5"/><text x="228" y="171" font-size="9" fill="#3c4043">' + escHtml(cs && cs.s2Name ? cs.s2Name : 'Mục tiêu') + '</text>' +
+      '</svg>'
+    );
+  }
+
+  function mount(rootEl, api) {
+    var pack = api.getContentPack ? api.getContentPack() : null;
+    var tabs = (pack && pack.sheets && Array.isArray(pack.sheets.tabs) && pack.sheets.tabs.length)
+      ? pack.sheets.tabs
+      : [{
+          name: 'Tong_hop_Q4',
+          title: 'BẢNG THEO DÕI SỐ LIỆU ĐIỀU HÀNH NĂM 2026',
+          subtitle: '320 dòng phát sinh chi tiết',
+          headers: ['Ngày CT', 'Mã CT', 'Đối tác / Bộ phận', 'Nội dung', 'SL', 'Đơn giá', 'Giá trị', 'Chi phí', 'Chênh lệch', 'Trạng thái'],
+          codePrefix: 'GS26-',
+          rowCount: 320,
+          entities: ['Nhóm nghiệp vụ A', 'Nhóm nghiệp vụ B'],
+          items: [{ name: 'Hạng mục nghiệm thu', unit: 'Lô', basePrice: 3800000, costRate: 0.72 }],
+          statuses: ['Đã hoàn thành']
+        }];
+
+    var activeTabIdx = 0;
+    var cache = {};
+    var selectedRow = 3;
+    var selectedCol = 4;
+    var selectedCellEl = null;
+
+    function getData(idx) {
+      if (!cache[idx]) cache[idx] = generateRows(tabs[idx]);
+      return cache[idx];
+    }
+
+    var sheetTabsHtml = '';
+    for (var ti = 0; ti < tabs.length; ti++) {
+      sheetTabsHtml += '<button class="gs-sheet-tab' + (ti === 0 ? ' active' : '') + '" data-tab-idx="' + ti + '">' + escHtml(tabs[ti].name) + '</button>';
+    }
+    var colHeadHtml = '<th style="width:36px;"></th>';
+    for (var ci = 0; ci < COLS.length; ci++) {
+      colHeadHtml += '<th data-col="' + ci + '">' + COLS[ci] + '</th>';
+    }
+
+    rootEl.innerHTML =
+      '<div class="gd-header">' +
+        '<div class="gd-head-left">' +
+          '<div class="gd-doc-ico" id="gs-home-ico" title="Trang chủ Google Sheets (Chạm đúp ẩn nhanh)">' + api.getAppIconSvg('gsheets') + '</div>' +
+          '<div>' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<span class="gd-doc-name" id="gs-doc-name">' + escHtml(api.getFilename()) + '</span>' +
+              '<span style="font-size:11px;color:#5f6368;">Đã lưu vào Drive</span>' +
+            '</div>' +
+            '<div class="gd-menubar"><span>Tệp</span><span>Chỉnh sửa</span><span>Xem</span><span>Chèn</span><span>Định dạng</span><span>Dữ liệu</span><span>Công cụ</span><span>Trợ giúp</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gd-head-right">' +
+          '<button class="gd-share-pill" style="background:#c2e7ff;">' + api.icon('lock', 13, '#001d35') + ' Chia sẻ</button>' +
+          '<span class="xl-avatar" style="background:#1e8e3e;">GS</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gd-toolbar">' +
+        '<button class="wd-fmt-btn" title="Hoàn tác">' + api.icon('undo', 14, '#444') + '</button>' +
+        '<button class="wd-fmt-btn" title="Làm lại">' + api.icon('redo', 14, '#444') + '</button>' +
+        '<button class="wd-fmt-btn" title="In">' + api.icon('print', 14, '#444') + '</button>' +
+        '<select class="xl-rselect" style="width:60px"><option>100%</option><option>90%</option></select>' +
+        '<div class="xl-sep"></div>' +
+        '<button class="wd-fmt-btn"><strong>₫</strong></button><button class="wd-fmt-btn">%</button><button class="wd-fmt-btn">000</button>' +
+        '<div class="xl-sep"></div>' +
+        '<select class="xl-rselect" style="width:84px"><option>Mặc định</option><option>Arial</option></select>' +
+        '<button class="wd-fmt-btn"><strong>B</strong></button><button class="wd-fmt-btn"><em>I</em></button>' +
+        '<div class="xl-sep"></div>' +
+        '<button class="wd-fmt-btn" id="gs-insert-chart-btn" title="Chèn biểu đồ mới">' + api.icon('chartInsert', 15, '#1e8e3e') + '</button>' +
+        '<button class="wd-fmt-btn" title="Bộ lọc">' + api.icon('sortFilter', 14, '#444') + '</button>' +
+        '<button class="wd-fmt-btn" title="Hàm SUM">' + api.icon('autoSum', 14, '#444') + '</button>' +
+      '</div>' +
+      '<div class="xl-formula-bar">' +
+        '<input class="xl-name-box" id="gs-name-box" value="E4" readonly/>' +
+        '<span class="xl-fx-label">fx</span>' +
+        '<input class="xl-fx-input" id="gs-fx-input" value=""/>' +
+      '</div>' +
+      '<div class="gs-body">' +
+        '<div class="xl-workspace" id="gs-workspace" style="flex:1;">' +
+          '<table class="xl-table gs-table" id="gs-table">' +
+            '<thead><tr id="gs-col-headers">' + colHeadHtml + '</tr></thead>' +
+            '<tbody id="gs-tbody"></tbody>' +
+          '</table>' +
+          '<div class="gs-sheet-chart-card az5-slot" data-slot-id="gs-sheet-chart" data-slot-label="Biểu đồ Google Sheets" data-video-slot="chart">' +
+            buildSheetsChartSvg(pack, false) +
+          '</div>' +
+        '</div>' +
+        '<div class="gs-right-sidebar">' +
+          '<div class="gs-sb-head"><span>Trình chỉnh sửa Biểu đồ</span></div>' +
+          '<div class="gs-sb-preview az5-slot" data-slot-id="gs-side-chart" data-slot-label="Xem trước Biểu đồ bên" data-video-slot="chart">' +
+            buildSheetsChartSvg(pack, true) +
+          '</div>' +
+          '<div style="padding:10px;font-size:11.5px;color:#5f6368;line-height:1.5;">' +
+            '<div style="font-weight:600;color:#202124;margin-bottom:4px;">Phạm vi dữ liệu</div>' +
+            '<div style="border:1px solid #dadce0;padding:5px 8px;border-radius:4px;background:#f8f9fa;margin-bottom:8px;">A4:J324 (Tự động cập nhật)</div>' +
+            '<div style="font-weight:600;color:#202124;margin-bottom:4px;">Gợi ý phân tích</div>' +
+            '<div>Đã phát hiện ' + (tabs[0].rowCount || 320) + ' bản ghi hợp lệ trên trang tính chính.</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gs-sheet-bar">' +
+        '<div class="gs-sheet-tabs" id="gs-sheet-tabs">' + sheetTabsHtml + '</div>' +
+        '<div id="gs-status-right" style="display:flex;align-items:center;gap:10px;font-size:11px;color:#5f6368;"><span id="gs-status-left">320 dòng</span></div>' +
+      '</div>';
+
+    var workspace = document.getElementById('gs-workspace');
+    var tbody = document.getElementById('gs-tbody');
+    var colHdrRow = document.getElementById('gs-col-headers');
+    var nameBox = document.getElementById('gs-name-box');
+    var fxInput = document.getElementById('gs-fx-input');
+    var statusLeft = document.getElementById('gs-status-left');
+    var statusRight = document.getElementById('gs-status-right');
+
+    statusRight.insertBefore(api.createStealthBar({ hideOverlaySelect: false }), statusRight.firstChild);
+    api.bindTouchBoss(document.getElementById('gs-home-ico'));
+    api.bindTouchBoss(document.getElementById('gs-doc-name'));
+
+    document.getElementById('gs-insert-chart-btn').addEventListener('click', function () {
+      api.startDrawRegion();
+    });
+
+    function getCellDisplay(rowObj, c) {
+      if (rowObj.type === 'data') {
+        if (c === 6 || c === 8) return fmtNum(rowObj.num[c]);
+        return rowObj.raw[c] || '';
+      }
+      if (rowObj.type === 'subtotal' || rowObj.type === 'total') {
+        if (c === 6 || c === 7 || c === 8) return fmtNum(rowObj.num[c]);
+        return rowObj.raw[c] || '';
+      }
+      return rowObj.raw[c] || '';
+    }
+
+    function renderActiveSheet() {
+      var data = getData(activeTabIdx);
+      var rows = data.rows;
+      var parts = [];
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var trClass = row.type === 'subtotal' ? ' class="subtotal-row"' : (row.type === 'total' ? ' class="total-row"' : '');
+        parts.push('<tr' + trClass + ' data-row="' + r + '"><th class="xl-row-hdr">' + (r + 1) + '</th>');
+        if (row.type === 'banner') {
+          parts.push('<td class="xl-cell header-row" colspan="10" data-r="' + r + '" data-c="0" style="text-align:left;padding-left:8px;background:#1e8e3e;color:#fff;">' + escHtml(row.text) + '</td>');
+        } else if (row.type === 'subtitle') {
+          parts.push('<td class="xl-cell" colspan="10" data-r="' + r + '" data-c="0" style="background:#f8f9fa;color:#5f6368;font-style:italic;padding-left:8px;">' + escHtml(row.text) + '</td>');
+        } else if (row.type === 'colhead') {
+          for (var ch = 0; ch < 10; ch++) {
+            parts.push('<td class="xl-cell header-row" data-r="' + r + '" data-c="' + ch + '" style="background:#f1f3f4;color:#202124;">' + escHtml(row.raw[ch] || '') + '</td>');
+          }
+        } else {
+          for (var c = 0; c < 10; c++) {
+            var cls = 'xl-cell' + (c >= 4 && c <= 8 ? ' num' : '');
+            var editable = (row.type === 'data' && c !== 6 && c !== 8) ? ' contenteditable="true"' : '';
+            parts.push('<td class="' + cls + '" data-r="' + r + '" data-c="' + c + '"' + editable + '>' + escHtml(getCellDisplay(row, c)) + '</td>');
+          }
+        }
+        parts.push('</tr>');
+      }
+      tbody.innerHTML = parts.join('');
+      selectedCellEl = null;
+      selectCell(3, 4);
+      if (statusLeft) statusLeft.textContent = tabs[activeTabIdx].name + ' • ' + (tabs[activeTabIdx].rowCount || 0) + ' dòng';
+    }
+
+    function getCellEl(r, c) {
+      return tbody.querySelector('td[data-r="' + r + '"][data-c="' + c + '"]');
+    }
+
+    function selectCell(r, c) {
+      if (selectedCellEl) selectedCellEl.classList.remove('selected');
+      var prev = rootEl.querySelectorAll('.gs-hdr-active');
+      for (var i = 0; i < prev.length; i++) prev[i].classList.remove('gs-hdr-active');
+
+      selectedRow = r;
+      selectedCol = c;
+      var td = getCellEl(r, c);
+      if (td) {
+        td.classList.add('selected');
+        selectedCellEl = td;
+      }
+      var colTh = colHdrRow.querySelector('th[data-col="' + c + '"]');
+      if (colTh) colTh.classList.add('gs-hdr-active');
+      var rowTh = tbody.querySelector('tr[data-row="' + r + '"] .xl-row-hdr');
+      if (rowTh) rowTh.classList.add('gs-hdr-active');
+
+      var data = getData(activeTabIdx);
+      var rowObj = data.rows[r];
+      if (nameBox) nameBox.value = COLS[c] + (r + 1);
+      if (fxInput && rowObj) {
+        fxInput.value = (rowObj.type === 'banner' || rowObj.type === 'subtitle') ? (rowObj.text || '') : (rowObj.raw[c] || '');
+      }
+    }
+
+    function applyIncrementalUpdate(r, c, text) {
+      var data = getData(activeTabIdx);
+      var row = data.rows[r];
+      if (!row || row.type !== 'data') return;
+      if (c === 4 || c === 5 || c === 7) {
+        var val = parseNumberClean(text);
+        row.num[c] = val;
+        row.raw[c] = (c === 4) ? String(val) : fmtNum(val);
+        row.num[6] = row.num[4] * row.num[5];
+        row.num[8] = row.num[6] - row.num[7];
+        var tdG = getCellEl(r, 6);
+        var tdI = getCellEl(r, 8);
+        if (tdG) tdG.textContent = fmtNum(row.num[6]);
+        if (tdI) tdI.textContent = fmtNum(row.num[8]);
+
+        for (var s = 0; s < data.subtotalRowIndices.length; s++) {
+          var subIdx = data.subtotalRowIndices[s];
+          var subRow = data.rows[subIdx];
+          if (subRow.blockIndices && subRow.blockIndices.indexOf(r) !== -1) {
+            var gs = 0, hs = 0, is = 0;
+            for (var k = 0; k < subRow.blockIndices.length; k++) {
+              var dr = data.rows[subRow.blockIndices[k]];
+              gs += dr.num[6]; hs += dr.num[7]; is += dr.num[8];
+            }
+            subRow.num[6] = gs; subRow.num[7] = hs; subRow.num[8] = is;
+            var sG = getCellEl(subIdx, 6), sH = getCellEl(subIdx, 7), sI = getCellEl(subIdx, 8);
+            if (sG) sG.textContent = fmtNum(gs);
+            if (sH) sH.textContent = fmtNum(hs);
+            if (sI) sI.textContent = fmtNum(is);
+            break;
+          }
+        }
+        var totRow = data.rows[data.totalRowIdx];
+        if (totRow && totRow.allDataIndices) {
+          var gg = 0, gh = 0, gi = 0;
+          for (var a = 0; a < totRow.allDataIndices.length; a++) {
+            var ad = data.rows[totRow.allDataIndices[a]];
+            gg += ad.num[6]; gh += ad.num[7]; gi += ad.num[8];
+          }
+          totRow.num[6] = gg; totRow.num[7] = gh; totRow.num[8] = gi;
+          var tG = getCellEl(data.totalRowIdx, 6), tH = getCellEl(data.totalRowIdx, 7), tI = getCellEl(data.totalRowIdx, 8);
+          if (tG) tG.textContent = fmtNum(gg);
+          if (tH) tH.textContent = fmtNum(gh);
+          if (tI) tI.textContent = fmtNum(gi);
+        }
+      } else {
+        row.raw[c] = text;
+      }
+      if (fxInput && selectedRow === r && selectedCol === c) fxInput.value = row.raw[c] || '';
+    }
+
+    tbody.addEventListener('click', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      selectCell(parseInt(td.getAttribute('data-r'), 10), parseInt(td.getAttribute('data-c'), 10));
+    });
+    tbody.addEventListener('input', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      applyIncrementalUpdate(parseInt(td.getAttribute('data-r'), 10), parseInt(td.getAttribute('data-c'), 10), td.textContent);
+    });
+    tbody.addEventListener('focusout', function (e) {
+      var td = e.target.closest('td[data-r]');
+      if (!td) return;
+      var r = parseInt(td.getAttribute('data-r'), 10);
+      var c = parseInt(td.getAttribute('data-c'), 10);
+      var row = getData(activeTabIdx).rows[r];
+      if (!row || row.type !== 'data') return;
+      if (c === 4 || c === 5 || c === 7) {
+        applyIncrementalUpdate(r, c, td.textContent);
+        td.textContent = getCellDisplay(row, c);
+      }
+    });
+
+    var sheetBtns = rootEl.querySelectorAll('#gs-sheet-tabs .gs-sheet-tab');
+    for (var sb = 0; sb < sheetBtns.length; sb++) {
+      sheetBtns[sb].addEventListener('click', function () {
+        activeTabIdx = parseInt(this.getAttribute('data-tab-idx'), 10) || 0;
+        for (var k = 0; k < sheetBtns.length; k++) sheetBtns[k].classList.remove('active');
+        this.classList.add('active');
+        renderActiveSheet();
+        if (workspace) workspace.scrollTop = 0;
+      });
+    }
+
+    renderActiveSheet();
+    api.syncSlots();
+
+    return {
+      customSlotHost: workspace,
+      dragBarTitle: 'Biểu đồ Google Sheets',
+      createCustomSlot: function () { return null; },
+      onStateChange: function () {
+        var dn = document.getElementById('gs-doc-name');
+        if (dn) dn.textContent = api.getFilename();
+      },
+      unmount: function () {}
+    };
   }
 
   global.AZ5Office.registerSkin('gsheets', {
-    mount: function (container, api) {
-      var sheetNames = Object.keys(SHEETS);
-      var activeSheet = sheetNames[0];
-      var sheetStore = JSON.parse(JSON.stringify(SHEETS));
-      var selectedAddr = 'B2';
-
-      var el = document.createElement('div');
-      el.className = 'skin-gsheets';
-      el.innerHTML =
-        '<div class="gd-header">' +
-          '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
-            '<div class="gs-doc-badge" id="gs-home-boss" title="Trang chủ Google Trang tính (Chạm để ẩn video)">S</div>' +
-            '<div style="min-width:0">' +
-              '<div style="font-size:15px;font-weight:500;color:#1f1f1f;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-az5-filename title="Nhấn đúp để ẩn video nhanh"></div>' +
-              '<div class="gd-menubar">' +
-                '<span>Tệp</span><span>Chỉnh sửa</span><span>Xem</span><span>Chèn</span><span>Định dạng</span><span>Dữ liệu</span>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px">' +
-            '<button type="button" class="az5-stealth-btn az5-hide-sm" id="gs-switch-btn" title="Đổi ứng dụng">⇄</button>' +
-            '<button type="button" class="az5-stealth-btn" id="gs-cfg-btn" title="Cài đặt">⚙</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gd-toolbar">' +
-          '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#444746">' +
-            '<span class="wd-fmt-btn">100%</span>' +
-            '<span class="wd-fmt-btn">₫</span>' +
-            '<span class="wd-fmt-btn">%</span>' +
-            '<span class="az5-hide-sm">Default (Arial)</span>' +
-          '</div>' +
-          '<div id="gs-toolbar-stealth"></div>' +
-        '</div>' +
-        '<div class="xl-formula-bar">' +
-          '<input type="text" class="xl-name-box" id="gs-name-box" value="B2" readonly>' +
-          '<span class="xl-fx-label">fx</span>' +
-          '<input type="text" class="xl-fx-input" id="gs-fx-input" placeholder="Nhập dữ liệu hoặc =SUM(B2:D2)">' +
-        '</div>' +
-        '<div class="xl-workspace" id="gs-workspace">' +
-          '<table class="xl-table gs-table" id="gs-table"></table>' +
-          '<div class="xl-boss-chart">' +
-            '<div style="font-weight:700;font-size:12px;color:#137333;margin-bottom:8px">Biểu đồ Chi phí &amp; Ngân sách T12</div>' +
-            '<svg viewBox="0 0 380 140" style="width:100%;height:130px;display:block">' +
-              '<line x1="30" y1="115" x2="360" y2="115" stroke="#dadce0" stroke-width="1"/>' +
-              '<rect x="55" y="50" width="38" height="65" fill="#0f9d58" rx="2"/>' +
-              '<rect x="135" y="34" width="38" height="81" fill="#34a853" rx="2"/>' +
-              '<rect x="215" y="64" width="38" height="51" fill="#0f9d58" rx="2"/>' +
-              '<rect x="295" y="20" width="38" height="95" fill="#1a73e8" rx="2"/>' +
-              '<text x="74" y="132" font-size="10.5" fill="#444746" text-anchor="middle">Ads FB</text>' +
-              '<text x="154" y="132" font-size="10.5" fill="#444746" text-anchor="middle">Google</text>' +
-              '<text x="234" y="132" font-size="10.5" fill="#444746" text-anchor="middle">Content</text>' +
-              '<text x="314" y="132" font-size="10.5" fill="#444746" text-anchor="middle">Sự kiện</text>' +
-            '</svg>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gs-sheet-bar">' +
-          '<div class="gs-sheet-tabs" id="gs-sheet-tabs"></div>' +
-          '<span class="az5-hide-sm" id="gs-status-right-text" style="font-size:11px;color:#444746">Đã lưu vào Drive</span>' +
-        '</div>';
-
-      container.appendChild(el);
-
-      var tableEl = el.querySelector('#gs-table');
-      var nameBoxEl = el.querySelector('#gs-name-box');
-      var fxInputEl = el.querySelector('#gs-fx-input');
-      var sheetTabsEl = el.querySelector('#gs-sheet-tabs');
-      var workspaceEl = el.querySelector('#gs-workspace');
-      var toolbarStealthEl = el.querySelector('#gs-toolbar-stealth');
-
-      toolbarStealthEl.appendChild(api.createStealthBar({ bossLabel: 'Khám phá' }));
-
-      el.querySelector('#gs-home-boss').addEventListener('click', function () { api.toggleBossKey(); });
-      el.querySelector('#gs-cfg-btn').addEventListener('click', function () { api.openSettings(); });
-      el.querySelector('#gs-switch-btn').addEventListener('click', function () { api.cycleApp(); });
-      api.bindTouchBoss(el.querySelector('[data-az5-filename]'));
-
-      function renderTable() {
-        var data = sheetStore[activeSheet];
-        var html = '<thead><tr><th style="width:38px"></th>';
-        for (var c = 0; c < COLS.length; c++) html += '<th>' + COLS[c] + '</th>';
-        html += '</tr></thead><tbody>';
-
-        for (var r = 1; r <= ROWS; r++) {
-          html += '<tr><td class="xl-row-hdr">' + r + '</td>';
-          for (var c2 = 0; c2 < COLS.length; c2++) {
-            var addr = COLS[c2] + r;
-            var raw = data[addr] !== undefined ? String(data[addr]) : '';
-            var resolved = evalFormula(raw, data);
-            var isNum = resolved !== '' && !isNaN(Number(resolved));
-            var cls = 'xl-cell';
-            if (r === 1 && raw) cls += ' hdr-cell';
-            if ((r === 6 && activeSheet === 'Kế hoạch T12') || (r === 5 && activeSheet !== 'Kế hoạch T12')) cls += ' total-cell';
-            if (isNum) cls += ' num';
-            if (addr === selectedAddr) cls += ' selected';
-            html += '<td class="' + cls + '" data-addr="' + addr + '" contenteditable="true">' + formatDisplay(resolved) + '</td>';
-          }
-          html += '</tr>';
-        }
-        html += '</tbody>';
-        tableEl.innerHTML = html;
-
-        var rawSel = data[selectedAddr] !== undefined ? String(data[selectedAddr]) : '';
-        nameBoxEl.value = selectedAddr;
-        fxInputEl.value = rawSel;
-      }
-
-      function renderTabs() {
-        sheetTabsEl.innerHTML = '';
-        for (var i = 0; i < sheetNames.length; i++) {
-          (function (name) {
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'gs-sheet-tab' + (name === activeSheet ? ' active' : '');
-            btn.textContent = name;
-            btn.addEventListener('click', function () {
-              activeSheet = name;
-              selectedAddr = 'A1';
-              renderTabs();
-              renderTable();
-            });
-            sheetTabsEl.appendChild(btn);
-          })(sheetNames[i]);
-        }
-      }
-
-      tableEl.addEventListener('focusin', function (e) {
-        var td = e.target.closest('td.xl-cell');
-        if (!td) return;
-        selectedAddr = td.getAttribute('data-addr');
-        var prev = tableEl.querySelector('td.xl-cell.selected');
-        if (prev) prev.classList.remove('selected');
-        td.classList.add('selected');
-        var data = sheetStore[activeSheet];
-        var raw = data[selectedAddr] !== undefined ? String(data[selectedAddr]) : '';
-        nameBoxEl.value = selectedAddr;
-        fxInputEl.value = raw;
-        if (raw.startsWith('=')) td.textContent = raw;
-      });
-
-      tableEl.addEventListener('focusout', function (e) {
-        var td = e.target.closest('td.xl-cell');
-        if (!td) return;
-        var addr = td.getAttribute('data-addr');
-        sheetStore[activeSheet][addr] = td.textContent.trim();
-        renderTable();
-      });
-
-      tableEl.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          var td = e.target.closest('td.xl-cell');
-          if (td) td.blur();
-        }
-      });
-
-      fxInputEl.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          sheetStore[activeSheet][selectedAddr] = fxInputEl.value.trim();
-          renderTable();
-        }
-      });
-
-      renderTabs();
-      renderTable();
-
-      return {
-        videoSlot: workspaceEl,
-        dragBarTitle: 'Biểu đồ — Google Trang tính',
-        darkBox: false
-      };
-    }
+    id: 'gsheets',
+    name: 'Google Sheets',
+    themeTone: 'light',
+    defaultBg: '#ffffff',
+    mount: mount
   });
 })(window);
